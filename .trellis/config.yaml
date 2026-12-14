@@ -85,6 +85,20 @@ packages:
 default_package: cli
 
 #-------------------------------------------------------------------------------
+# Update Skip
+#-------------------------------------------------------------------------------
+
+# Paths `trellis update` must never overwrite. Use this for mixed-ownership
+# files the repository customizes locally: without it, update replaces the
+# whole file with the bundled template and silently drops local settings.
+#
+# Additive config.yaml sections introduced by newer versions are still
+# appended — this skip only suppresses the wholesale template replacement.
+update:
+  skip:
+    - .trellis/config.yaml
+
+#-------------------------------------------------------------------------------
 # Channel worker OOM guard
 #-------------------------------------------------------------------------------
 # Default safeguards for `trellis channel spawn` workers. The guard runs
