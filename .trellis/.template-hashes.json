@@ -56,7 +56,7 @@
     ".claude/skills/trellis-spec-bootstrap/SKILL.md": "97bfa68c06cebb558eb4464bc1b81f7d2d56040d75baa8de1ee5ad90cca0196a",
     ".trellis/agents/implement.md": "dbe4c7f99ff45c561d3ea9481a387dc3a129fe5f378b095da3fef2d239474dad",
     ".trellis/agents/check.md": "bf20c0f4469e7f3d0604fbcc88162ad099fb7ca76b760d208439f4325aafd687",
-    ".trellis/config.yaml": "a966e6d374e9e6ff283cf761ccd99631323ee1754856cef51ad154ca0afb9dfa",
+    ".trellis/config.yaml": "e9e53a5dbe7bfd54d47a2409c3bd79ca5b51e8efd6ee21a15d2cd38a21afde55",
     ".claude/agents/trellis-research.md": "85d80ce6a1b7fddc2a7619eae1aa460198a0c30d96678b0b9971b67e2146be0a",
     ".trellis/scripts/common/cli_adapter.py": "5d6bd9d6f5c631e7e792db7dd343351317f9643bc87b73a9a98abd51cefb4307",
     ".claude/skills/trellis-break-loop/SKILL.md": "bde5326d30f7ce755001fba5c1f796a2ac6ea12defaa7274f1353ac0d39bcced",

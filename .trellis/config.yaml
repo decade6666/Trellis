@@ -116,6 +116,19 @@ channel:
   # auto_trust_trellis_symlinks: false
 
 #-------------------------------------------------------------------------------
+# Relay (trellis-relay skill)
+#-------------------------------------------------------------------------------
+# Models the relay uses when it delegates a medium or large task to background
+# `trellis-implement` agents. Values are Agent model aliases:
+# sonnet | opus | haiku | fable. The skill reads these keys itself and falls
+# back to the defaults below when they are absent. Override per run with
+# `/trellis-relay impl=<alias> review=<alias>`.
+#
+# relay:
+#   implement_model: sonnet      # Agent model alias: sonnet | opus | haiku | fable
+#   plan_review_model: fable
+
+#-------------------------------------------------------------------------------
 # Sub-agent context injection limits
 #-------------------------------------------------------------------------------
 # Caps how much task context (implement.jsonl / check.jsonl referenced files,
