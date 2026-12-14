@@ -1,0 +1,30 @@
+{
+  "id": "claude-only-lean-workflow",
+  "name": "claude-only-lean-workflow",
+  "title": "Claude-only 精简 Trellis 工作流并内置 relay",
+  "description": "将 trellis-relay 纳入 Trellis、精简限制性工作流、移除非 Claude Code 平台内容",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "decade6666",
+  "assignee": "decade6666",
+  "createdAt": "2026-12-13",
+  "completedAt": "2026-12-14",
+  "branch": "feat/claude-only-c2",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-13-strip-non-claude-platforms",
+    "12-13-lean-workflow-relay",
+    "12-13-claudecode-rules-slim"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

@@ -1,0 +1,10 @@
+# C2 cross-slice notes (main session)
+
+- [S2b] workflow.md 7,398 B (template = dogfood, byte-identical); Phase Index 1,524 B; SessionStart measured 3,508 B before S2a's slimming.
+- [S2b→S2d] regression.test.ts blocks asserting old workflow text (11): `[workflow-state-r1]`, `[workflow-state-r2]`, `[workflow-state-r3-no_task]`, `[workflow-state-r3-completed]`, `[#292] seed-only jsonl`, `[#320] brainstorm PRD convergence`, `[workflow-v2] --mode phase returns compact Phase Index only`, `session-start.py <trellis-workflow> block contains compact Phase Index`, `[workflow-v2] --platform claude keeps sub-agent routing block`, `[workflow-v2] step 2.1 for claude loads hook-injection detail`, `workflow.md dispatch protocol covers all sub-agents`; agent-template blocks `[issue-237] recursion guards`, `implement/check role profiles carry recursion guard`, `claude/check markdown agent file carries marker + fallback`.
+- [S2b→S2d] update.integration.test.ts `#12b versioned upgrade scenario` and `#workflow-md-r4` expect old platform marker blocks (whole-file update half still valid).
+- [S2b] Phase 3 starts at 3.3 (no 3.1/3.2), accepted.
+- [S2c] relay SKILL.md written (main-session review: fixed "reviewer does not edit" vs research agent writing to research/, removed misplaced dependency sentence). Deleted before-dev.md, commands/start.md (+ dead start filter), claude/agents/trellis-check.md.
+- [S2c→S2d] regression blocks: L5679 `[issue-237]` recursion guards (check file gone), L5744 `[#292]`, L5781 `[#320]`, L7215 role profiles, L7434 claude agent marker+fallback, L7450 dispatch protocol.
+- [main] workflow.md lifecycle-hook line fixed: hooks live in `.trellis/config.yaml` (`task_utils.py:384`), not task.json (upstream doc error).
+- [S2d] migration entries to append: `.claude/hooks/inject-workflow-state.py`, `.claude/hooks/inject-subagent-context.py`, `.claude/agents/trellis-check.md`, `.claude/skills/trellis-before-dev/SKILL.md` (+ any other removed Claude template file, e.g. start command if it was ever installed — it was not for Claude).

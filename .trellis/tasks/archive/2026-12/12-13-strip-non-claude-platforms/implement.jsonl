@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/cli/backend/index.md", "reason": "CLI backend spec index and conventions"}
+{"file": ".trellis/spec/cli/backend/platform-integration.md", "reason": "Platform registry contract being reduced to Claude only"}
+{"file": ".trellis/spec/cli/backend/migrations.md", "reason": "Manifest/migration contract for the retirement migration"}
+{"file": ".trellis/spec/cli/backend/commands-update.md", "reason": "Update flow, hash classification, prune ordering"}
+{"file": ".trellis/spec/cli/backend/workflow-state-contract.md", "reason": "workflow.md parser and injection contract changed in C2"}
+{"file": ".trellis/spec/cli/backend/filesystem-safety.md", "reason": "Safe deletion rules for retired platform files"}
+{"file": ".trellis/spec/cli/unit-test/index.md", "reason": "Test conventions for trimmed/new tests"}
+{"file": ".trellis/spec/core/backend/index.md", "reason": "Core package conventions (mem/channel)"}

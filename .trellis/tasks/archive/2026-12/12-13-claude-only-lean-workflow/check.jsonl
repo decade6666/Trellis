@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/cli/backend/quality-guidelines.md", "reason": "Quality bar for review"}
+{"file": ".trellis/spec/cli/backend/filesystem-safety.md", "reason": "Verify migration never deletes modified/foreign files"}
+{"file": ".trellis/spec/cli/backend/migrations.md", "reason": "Verify manifest shape and immutability of historical manifests"}
+{"file": ".trellis/spec/cli/unit-test/conventions.md", "reason": "Test conventions"}
