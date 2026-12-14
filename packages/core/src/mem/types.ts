@@ -7,15 +7,7 @@
  * reads channel events.
  */
 
-export const MEM_SOURCE_KINDS = [
-  "claude",
-  "codex",
-  "devin",
-  "grok",
-  "opencode",
-  "pi",
-  "zcode",
-] as const;
+export const MEM_SOURCE_KINDS = ["claude"] as const;
 export type MemSourceKind = (typeof MEM_SOURCE_KINDS)[number];
 export type MemSourceFilter = MemSourceKind | "all";
 export type MemPhase = "brainstorm" | "implement" | "all";
@@ -48,8 +40,8 @@ export interface MemFilter {
   limit?: number;
 }
 
-/** Unified session metadata across platforms. JSON field names (`platform`,
- * `parent_id`, `filePath`) are kept stable for user-visible output. */
+/** Unified session metadata. JSON field names (`platform`, `filePath`) are kept
+ * stable for user-visible output. */
 export interface MemSessionInfo {
   platform: MemSourceKind;
   id: string;
@@ -58,8 +50,6 @@ export interface MemSessionInfo {
   created?: string;
   updated?: string;
   filePath: string;
-  /** OpenCode only: parent session id (sub-agent chain). */
-  parent_id?: string;
 }
 
 export interface SearchExcerpt {
@@ -92,8 +82,6 @@ export interface MemSearchMatch {
   /** Weighted-density relevance score. */
   score: number;
   hit: SearchHit;
-  /** Sub-agent descendants merged into this match (OpenCode `--include-children`). */
-  descendantsMerged: number;
 }
 
 export interface MemSearchResult {
@@ -116,7 +104,6 @@ export interface MemContextResult {
   query?: string;
   totalTurns: number;
   totalHitTurns: number;
-  mergedChildren: number;
   budgetUsed: number;
   maxChars: number;
   turns: MemContextTurn[];
@@ -182,8 +169,6 @@ export interface ListMemSessionsOptions {
 export interface SearchMemSessionsOptions {
   keyword: string;
   filter?: MemFilter;
-  /** Merge OpenCode sub-agent descendants into their parent before searching. */
-  includeChildren?: boolean;
 }
 
 export interface ReadMemContextOptions {
@@ -197,7 +182,6 @@ export interface ReadMemContextOptions {
   around?: number;
   /** Total character budget (default 6000). */
   maxChars?: number;
-  includeChildren?: boolean;
 }
 
 export interface ExtractMemDialogueOptions {

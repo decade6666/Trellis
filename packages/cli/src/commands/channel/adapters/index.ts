@@ -1,12 +1,10 @@
 /**
  * Worker adapter factory.
  *
- * Each provider (claude, codex, future: opencode, gemini, …) implements a
- * `WorkerAdapter` describing how to:
+ * Each provider implements a `WorkerAdapter` describing how to:
  *
  *   - launch the worker CLI (`buildArgs`)
  *   - create a per-worker mutable context (`createCtx`)
- *   - optionally run a handshake before user messages flow (`handshake`)
  *   - report readiness for user input (`isReady`)
  *   - parse a line of stdout into channel events (`parseLine`)
  *   - encode a channel user message for stdin (`encodeUserMessage`)
@@ -16,35 +14,19 @@
  * `<name>.ts` adapter and registering it here.
  */
 
-import type { ChildProcessByStdio } from "node:child_process";
-import type { Readable, Writable } from "node:stream";
-
 import {
   buildClaudeArgs,
   encodeClaudeInterruptMessage,
   encodeClaudeUserMessage,
   parseClaudeLine,
 } from "./claude.js";
-import {
-  buildCodexArgs,
-  buildCodexThreadStartParams,
-  createCodexCtx,
-  encodeCodexInterruptMessage,
-  encodeCodexRequest,
-  encodeCodexUserMessage,
-  parseCodexLine,
-  type CodexCtx,
-  type CodexSandboxMode,
-} from "./codex.js";
 import type { ParseResult } from "./types.js";
 
 // `Provider` is derived from REGISTRY at the bottom of this file, so
 // adding a new adapter to REGISTRY automatically widens the type and
 // the CLI accepts the new value without further edits.
 
-export type WorkerChild = ChildProcessByStdio<Writable, Readable, Readable>;
-
-/** Per-worker handshake / RPC state. Each adapter owns its shape. */
+/** Per-worker adapter state. Each adapter owns its shape. */
 export type AdapterCtx = unknown;
 
 export interface SupervisorView {
@@ -61,8 +43,6 @@ export interface SupervisorView {
    */
   systemPromptFile?: string;
   cwd: string;
-  /** Codex-only: overrides the `thread/start` sandbox mode (default `workspace-write`). */
-  sandbox?: CodexSandboxMode;
 }
 
 export interface WorkerAdapter<Ctx = AdapterCtx> {
@@ -70,23 +50,9 @@ export interface WorkerAdapter<Ctx = AdapterCtx> {
   readonly provider: Provider;
   /** Build the CLI args used to spawn the worker process. */
   buildArgs(view: SupervisorView): string[];
-  /** Fresh per-worker context (e.g. JSON-RPC pending map). */
+  /** Fresh per-worker context. */
   createCtx(): Ctx;
-  /**
-   * Optional one-time setup AFTER the worker is spawned and stdout is piped,
-   * BEFORE user messages flow. Adapters that need handshake (codex) do their
-   * `initialize` + `thread/start` here. Claude has none.
-   */
-  handshake?(args: {
-    child: WorkerChild;
-    ctx: Ctx;
-    view: SupervisorView;
-  }): Promise<void>;
-  /**
-   * Returns true when the adapter can accept a user message via stdin.
-   * Codex requires the handshake to have populated `threadId`; Claude is
-   * always ready immediately after spawn.
-   */
+  /** Returns true when the adapter can accept a user message via stdin. */
   isReady(ctx: Ctx): boolean;
   /** Parse one line of worker stdout into channel events + side effects. */
   parseLine(line: string, ctx: Ctx): ParseResult;
@@ -102,7 +68,7 @@ export interface WorkerAdapter<Ctx = AdapterCtx> {
   encodeInterruptMessage(text: string, ctx: Ctx): string;
 }
 
-/** Claude adapter — stream-json over stdio, no handshake. */
+/** Claude adapter — stream-json over stdio. */
 const claudeAdapter: WorkerAdapter<undefined> = {
   provider: "claude",
   buildArgs(view) {
@@ -130,61 +96,6 @@ const claudeAdapter: WorkerAdapter<undefined> = {
   },
 };
 
-/** Codex adapter — JSON-RPC 2.0 via `app-server`, requires handshake. */
-const codexAdapter: WorkerAdapter<CodexCtx> = {
-  provider: "codex",
-  buildArgs(view) {
-    return buildCodexArgs({ model: view.model });
-  },
-  createCtx() {
-    return createCodexCtx();
-  },
-  async handshake({ child, ctx, view }) {
-    // 1. initialize
-    const init = encodeCodexRequest(
-      ctx,
-      "initialize",
-      {
-        clientInfo: { name: "trellis-channel", version: "0.1" },
-        capabilities: {},
-      },
-      "initialize",
-    );
-    child.stdin.write(init.line);
-    // 2. wait briefly so initialize lands first
-    await sleep(150);
-    const ts = encodeCodexRequest(
-      ctx,
-      "thread/start",
-      buildCodexThreadStartParams(view.cwd, view.systemPrompt, view.sandbox),
-      "thread/start",
-    );
-    child.stdin.write(ts.line);
-    // 3. wait for thread/start response to populate threadId
-    const deadline = Date.now() + 30_000;
-    while (!ctx.threadId && Date.now() < deadline) {
-      await sleep(50);
-    }
-    if (!ctx.threadId) {
-      throw new Error(
-        "Codex thread/start did not produce a threadId within 30s",
-      );
-    }
-  },
-  isReady(ctx) {
-    return Boolean(ctx.threadId);
-  },
-  parseLine(line, ctx) {
-    return parseCodexLine(line, ctx);
-  },
-  encodeUserMessage(text, ctx) {
-    return encodeCodexUserMessage(ctx, text).line;
-  },
-  encodeInterruptMessage(text, ctx) {
-    return encodeCodexInterruptMessage(ctx, text).line;
-  },
-};
-
 /**
  * Single source of truth for known providers. Adding a new adapter:
  *   1. write `adapters/<name>.ts`
@@ -193,7 +104,6 @@ const codexAdapter: WorkerAdapter<CodexCtx> = {
  */
 const REGISTRY = {
   claude: claudeAdapter,
-  codex: codexAdapter,
 } as const;
 
 export type Provider = keyof typeof REGISTRY;
@@ -215,8 +125,4 @@ export function getAdapter(provider: Provider): WorkerAdapter<AdapterCtx> {
     );
   }
   return a as WorkerAdapter<AdapterCtx>;
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
 }

@@ -8,14 +8,13 @@
 
 <p align="center">
 <strong>开箱即用的 AI 编码工程化框架</strong><br/>
-<sub>AI 写代码很快，但它每次会话都从零开始理解项目，记不住你的规范，也记不住团队级别的需求。Trellis 会把规范、任务、记忆沉淀进仓库，让任意 Coding Agent 都按你的工程标准来实践。</sub>
+<sub>AI 写代码很快，但它每次会话都从零开始理解项目，记不住你的规范，也记不住团队级别的需求。Trellis 会把规范、任务、记忆沉淀进仓库，让 Claude Code 按你的工程标准来实践。</sub>
 </p>
 
 <p align="center">
 <a href="./README.md">English</a> •
 <a href="https://docs.trytrellis.app/zh">文档</a> •
 <a href="https://docs.trytrellis.app/zh/start/install-and-first-task">快速开始</a> •
-<a href="https://docs.trytrellis.app/zh/advanced/multi-platform">支持平台</a> •
 <a href="https://docs.trytrellis.app/zh/start/real-world-scenarios">使用场景</a>
 </p>
 
@@ -44,7 +43,7 @@
 | **任务驱动工作流** | PRD、实现上下文、审查上下文与任务状态统一存放于 `.trellis/tasks/`，AI 开发过程保持结构化、可追溯。 |
 | **项目记忆** | `.trellis/workspace/` 中的工作日志（journal）会保留上一次会话的脉络，因此每次新会话都能基于真实上下文开始。 |
 | **团队共享标准** | Spec 随仓库一同版本化，个人总结出的规则与流程可以直接成为整个团队的基础设施。 |
-| **多平台复用** | 同一套 Trellis 结构覆盖 22 个 AI coding 平台，无需为每个工具单独搭建工作流。 |
+| **仅支持 Claude Code** | 本 fork 只面向 Claude Code：一套注册表、一套模板、一套 Hook。 |
 
 ## 前置要求
 
@@ -54,17 +53,17 @@
 ## 快速开始
 
 ```bash
-# 1. 安装 Trellis
-npm install -g @mindfoldhq/trellis@latest
+# 1. 安装 Trellis（本 fork 从源码安装，不走 npm）
+pnpm build && pnpm pack --pack-destination . # 分别在 packages/core 与 packages/cli 中执行
+npm install -g ./mindfoldhq-trellis-core-*.tgz ./mindfoldhq-trellis-*.tgz
 
 # 2. 在仓库中初始化
 trellis init -u your-name
-
-# 3. 或仅初始化你实际使用的平台
-trellis init --cursor --opencode --codex -u your-name
 ```
 
-查看 [快速开始](https://docs.trytrellis.app/zh/start/install-and-first-task) 与 [支持平台](https://docs.trytrellis.app/zh/advanced/multi-platform) 指南以了解详细配置步骤。
+查看 [快速开始](https://docs.trytrellis.app/zh/start/install-and-first-task) 指南以了解详细配置步骤。
+
+> 这是 Trellis 的个人 fork，仅支持 **Claude Code**：`trellis init` 只生成 `.claude/`、`.trellis/` 与 `AGENTS.md`，没有其他平台参数。运行 `trellis upgrade` 可查看重建与安装说明。
 
 ## 如何使用
 
@@ -89,7 +88,6 @@ Trellis 内部运行一个 4 阶段循环，skill 与子代理均由系统自动
 | 需求 | 链接 |
 | --- | --- |
 | 在仓库中安装 Trellis | [快速开始](https://docs.trytrellis.app/zh/start/install-and-first-task) |
-| 了解各平台之间的差异 | [支持平台](https://docs.trytrellis.app/zh/advanced/multi-platform) |
 | 查看实际使用场景 | [真实场景](https://docs.trytrellis.app/zh/start/real-world-scenarios) |
 | 从 Spec 模板起步 | [Spec 模板](https://docs.trytrellis.app/zh/templates/specs-index) |
 | 跟进版本更新 | [更新日志](https://docs.trytrellis.app/zh/changelog) |
@@ -97,23 +95,23 @@ Trellis 内部运行一个 4 阶段循环，skill 与子代理均由系统自动
 ## 常见问题
 
 <details>
-<summary><strong>Trellis 与 <code>CLAUDE.md</code>、<code>AGENTS.md</code>、<code>.cursorrules</code> 有何区别？</strong></summary>
+<summary><strong>Trellis 与 <code>CLAUDE.md</code>、<code>AGENTS.md</code> 有何区别？</strong></summary>
 
-这些文件本身是有用的入口，但容易在长期使用中变得冗长臃肿。Trellis 在此之上补充了：作用域明确的 Spec、按任务划分的 PRD、工作流关卡、工作区记忆，以及按平台自动生成的适配文件。
+这些文件本身是有用的入口，但容易在长期使用中变得冗长臃肿。Trellis 在此之上补充了：作用域明确的 Spec、按任务划分的 PRD、工作流关卡、工作区记忆，以及自动生成的适配文件。
 
 </details>
 
 <details>
 <summary><strong>Trellis 是否仅支持 Claude Code？</strong></summary>
 
-并非如此。Trellis 是项目层基础设施，可在多种 coding agent 与 IDE 中使用。
+是的。本 fork 仅支持 Claude Code —— 这正是 fork 的目的；上游项目支持更多平台。
 
 </details>
 
 <details>
 <summary><strong>Trellis 适合个人开发者还是团队？</strong></summary>
 
-两者皆可。个人开发者主要受益于记忆机制与可复用的工作流；团队使用收益更大——标准统一、任务边界清晰、上下文可审查，且具备跨平台可移植性。
+两者皆可。个人开发者主要受益于记忆机制与可复用的工作流；团队使用收益更大——标准统一、任务边界清晰、上下文可审查。
 
 </details>
 

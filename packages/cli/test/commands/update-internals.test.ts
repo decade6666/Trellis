@@ -376,6 +376,7 @@ import {
   classifyMigrations,
   dirHasManifestEntries,
 } from "../../src/commands/update.js";
+import { computeHash } from "../../src/utils/template-hash.js";
 import type { MigrationItem } from "../../src/types/migration.js";
 
 describe("dirHasManifestEntries", () => {
@@ -443,5 +444,84 @@ describe("classifyMigrations rename-dir ownership gate", () => {
     expect(result.skip).toHaveLength(0);
     expect(result.auto).toHaveLength(1);
     expect(result.auto[0].to).toBe(".devin/workflows");
+  });
+});
+
+// =============================================================================
+// keepIfModified — a retirement `delete` never touches a modified file
+// =============================================================================
+
+describe("classifyMigrations keepIfModified", () => {
+  let tmpDir: string;
+  const hashOf = (content: string): string => computeHash(content);
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "trellis-keepif-"));
+    fs.mkdirSync(path.join(tmpDir, ".codex"), { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("keeps a modified file whose delete item sets keepIfModified", () => {
+    fs.writeFileSync(path.join(tmpDir, ".codex/config.toml"), "modified\n");
+    const migration: MigrationItem[] = [
+      { type: "delete", from: ".codex/config.toml", keepIfModified: true },
+    ];
+    const hashes = { ".codex/config.toml": hashOf("original\n") };
+
+    const result = classifyMigrations(migration, tmpDir, hashes, new Map());
+
+    expect(result.auto).toHaveLength(0);
+    expect(result.confirm).toHaveLength(0);
+    expect(result.kept).toHaveLength(1);
+    expect(result.kept[0].from).toBe(".codex/config.toml");
+  });
+
+  it("keeps an unhashed file (never installed by Trellis) with keepIfModified", () => {
+    fs.writeFileSync(path.join(tmpDir, ".codex/config.toml"), "foreign\n");
+    const migration: MigrationItem[] = [
+      { type: "delete", from: ".codex/config.toml", keepIfModified: true },
+    ];
+
+    const result = classifyMigrations(migration, tmpDir, {}, new Map());
+
+    expect(result.kept).toHaveLength(1);
+  });
+
+  it("still auto-deletes an unmodified file even with keepIfModified", () => {
+    fs.writeFileSync(path.join(tmpDir, ".codex/config.toml"), "pristine\n");
+    const migration: MigrationItem[] = [
+      { type: "delete", from: ".codex/config.toml", keepIfModified: true },
+    ];
+    const hashes = { ".codex/config.toml": hashOf("pristine\n") };
+
+    const result = classifyMigrations(migration, tmpDir, hashes, new Map());
+
+    expect(result.auto).toHaveLength(1);
+    expect(result.kept).toHaveLength(0);
+  });
+
+  it("without the flag a modified file still goes to confirm", () => {
+    fs.writeFileSync(path.join(tmpDir, ".codex/config.toml"), "modified\n");
+    const migration: MigrationItem[] = [
+      { type: "delete", from: ".codex/config.toml" },
+    ];
+    const hashes = { ".codex/config.toml": hashOf("original\n") };
+
+    const result = classifyMigrations(migration, tmpDir, hashes, new Map());
+
+    expect(result.confirm).toHaveLength(1);
+    expect(result.kept).toHaveLength(0);
+  });
+
+  it("a missing file still lands in skip, not kept", () => {
+    const migration: MigrationItem[] = [
+      { type: "delete", from: ".codex/missing.toml", keepIfModified: true },
+    ];
+    const result = classifyMigrations(migration, tmpDir, {}, new Map());
+    expect(result.skip).toHaveLength(1);
+    expect(result.kept).toHaveLength(0);
   });
 });

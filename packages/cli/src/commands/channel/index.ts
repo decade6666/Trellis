@@ -2,7 +2,6 @@ import chalk from "chalk";
 import { InvalidArgumentError, type Command } from "commander";
 
 import { isProvider, listProviders, type Provider } from "./adapters/index.js";
-import { parseCodexSandboxMode } from "./adapters/codex.js";
 import {
   channelContextAdd,
   channelContextDelete,
@@ -275,7 +274,7 @@ export function registerChannelCommand(program: Command): void {
   channel
     .command("spawn <name>")
     .description(
-      "Register a worker (claude/codex) into the channel — the worker stays idle until the first `channel send --to <worker>` arrives",
+      "Register a worker (claude) into the channel — the worker stays idle until the first `channel send --to <worker>` arrives",
     )
     .option("--scope <scope>", "channel scope: project | global")
     .option(
@@ -284,7 +283,7 @@ export function registerChannelCommand(program: Command): void {
     )
     .option(
       "--provider <provider>",
-      "worker provider: claude | codex (overrides agent)",
+      `worker provider: ${listProviders().join(" | ")} (overrides agent)`,
     )
     .option(
       "--as <name>",
@@ -292,11 +291,7 @@ export function registerChannelCommand(program: Command): void {
     )
     .option("--cwd <path>", "worker working directory (default: process cwd)")
     .option("--model <id>", "model override")
-    .option("--resume <id>", "resume an existing session/thread id")
-    .option(
-      "--sandbox <mode>",
-      "codex-only: worker sandbox mode: read-only | workspace-write | danger-full-access (default workspace-write)",
-    )
+    .option("--resume <id>", "resume an existing session id")
     .option(
       "--timeout <duration>",
       "auto-kill worker after this duration (e.g. 30m, 1h, 7200s)",
@@ -342,7 +337,6 @@ export function registerChannelCommand(program: Command): void {
         cwd?: string;
         model?: string;
         resume?: string;
-        sandbox?: string;
         timeout?: string;
         warnBefore?: string;
         file?: string[];
@@ -361,7 +355,6 @@ export function registerChannelCommand(program: Command): void {
         process.exit(1);
       }
       try {
-        const sandbox = parseCodexSandboxMode(opts.sandbox);
         await channelSpawn(name, {
           agent: opts.agent,
           provider: opts.provider as Provider | undefined,
@@ -369,7 +362,6 @@ export function registerChannelCommand(program: Command): void {
           cwd: opts.cwd,
           model: opts.model,
           resume: opts.resume,
-          sandbox,
           timeoutMs: parseDuration(opts.timeout),
           warnBeforeMs: parseDuration(opts.warnBefore),
           files: opts.file,
@@ -400,7 +392,7 @@ export function registerChannelCommand(program: Command): void {
     )
     .option(
       "--provider <provider>",
-      "worker provider: claude | codex (overrides agent)",
+      `worker provider: ${listProviders().join(" | ")} (overrides agent)`,
     )
     .option("--as <name>", "worker name (default: agent name if --agent set)")
     .option("--cwd <path>", "worker working directory")
@@ -928,22 +920,15 @@ export function registerChannelCommand(program: Command): void {
       }
     });
 
-  // Dev-only: feed a recorded stream-json / wire trace through the matching
-  // adapter and print the resulting channel events. Used during adapter
-  // development to verify against real-CLI fixtures.
+  // Dev-only: feed a recorded Claude stream-json trace through the parser
+  // and print the resulting channel events. Used during adapter development
+  // to verify against real-CLI fixtures.
   channel
-    .command("__parse-trace <adapter> <file>")
+    .command("__parse-trace <file>")
     .description(
       "[dev] Run a recorded trace through the parser and print events",
     )
-    .action((adapter: string, file: string) => {
-      if (!isProvider(adapter)) {
-        console.error(
-          chalk.red("Error:"),
-          `unknown adapter '${adapter}' (registered: ${listProviders().join(", ")})`,
-        );
-        process.exit(1);
-      }
-      parseTrace(adapter, file);
+    .action((file: string) => {
+      parseTrace(file);
     });
 }

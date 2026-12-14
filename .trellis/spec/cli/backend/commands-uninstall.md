@@ -2,30 +2,28 @@
 
 Source: `packages/cli/src/commands/uninstall.ts`
 
-How the uninstall command removes every Trellis-written file from a project, scrubs structured config files in place, and prunes empty managed directories — without ever touching user-authored neighbors.
+How the command removes every Trellis-written file from a project, scrubs the two structured files in place, and prunes empty managed directories — without touching user-authored neighbors.
 
 ---
 
 ## Overview
 
-`trellis uninstall` is the inverse of `trellis init` / `trellis update`: it removes everything Trellis wrote and leaves everything Trellis did not.
+`trellis uninstall` is the inverse of `trellis init` / `trellis update`: it removes what Trellis wrote and leaves what it did not.
 
-- **Manifest is authoritative.** The single source of truth for "what trellis wrote" is `.trellis/.template-hashes.json`. Files outside that manifest are never touched, regardless of where they live (e.g. user-added scripts under `.claude/hooks/`, custom commands under `.cursor/commands/`).
-- **No user-modification gate.** Whether the user has edited a manifest-listed file or not, it is removed. `update` semantics (warn / preserve modified files) do not apply here — the user's intent is to remove Trellis entirely.
-- **Two file classes.** Manifest entries fall into:
-  1. *Opaque content files* (most `.py`, `.md`, `.toml`, `.json` agents, etc.) — unlinked outright.
-  2. *Structured config files* (`settings.json`, `hooks.json`, `package.json`, `config.toml`, and mixed-ownership markdown like `AGENTS.md`) — passed through a scrubber that removes only the trellis-owned fields/block and writes the trimmed result back. If nothing meaningful remains, the scrubber returns `fullyEmpty: true` and the file is deleted instead of rewritten.
-- **`.trellis/` is removed unconditionally once execution proceeds.** Tasks, runtime state, workspace journal, config — all of it; there is no `--keep-tasks` flag. A pre-execution guard warns about (and, for scripted `--yes` runs, can fail closed on) uncommitted specs/tasks/workspace files before that deletion happens — see *Dirty-Data Guard* under *`.trellis/` Handling* below, and [Filesystem Safety § Destructive-op ownership / backup gate](./filesystem-safety.md).
-- **Idempotent.** Re-running on a project that has no `.trellis/` is a friendly no-op. Re-running after a partial failure picks up whatever is still on disk and converges.
-- **Best-effort cleanup.** Permission errors on individual `unlink`/`rmdir` calls are swallowed; the command never aborts halfway. The summary at the end reports counts but does not enumerate per-file failures.
+- **Manifest is authoritative.** The record of "what trellis wrote" is `.trellis/.template-hashes.json`. Files outside it are never touched, regardless of where they live — user-added scripts under `.claude/hooks/`, user-authored `AGENTS.md` content outside the managed block, anything else in `.claude/`.
+- **No user-modification gate.** A manifest-listed file is removed whether or not the user edited it. Update's warn-and-preserve semantics do not apply; the user's intent is full removal.
+- **Two file classes.** Manifest entries are either opaque content files (scripts, markdown, agent definitions), unlinked outright, or structured config files that are passed through a scrubber first: `.claude/settings.json` and `AGENTS.md`. A scrubber that finds nothing meaningful left returns `fullyEmpty: true` and the file is deleted rather than rewritten.
+- **`.trellis/` is removed unconditionally once execution proceeds.** Tasks, runtime state, workspace journal, config — all of it. A pre-execution guard warns about, and for scripted `--yes` runs can fail closed on, uncommitted specs/tasks/workspace files. See *Dirty-Data Guard* below and [Filesystem Safety](./filesystem-safety.md).
+- **Idempotent.** Re-running on a project with no `.trellis/` is a friendly no-op. Re-running after a partial failure picks up whatever is still on disk.
+- **Best-effort cleanup.** Permission errors on individual `unlink` / `rmdir` calls are swallowed; the command does not abort halfway. The summary reports counts, not per-file failures.
 
-For the *content* of each scrubber (which fields are stripped from `.claude/settings.json`, what counts as a trellis comment in `.codex/config.toml`, etc.), see `uninstall-scrubbers.md` for per-file scrubbing rules.
+For the content of each scrubber, see `uninstall-scrubbers.md`.
 
 ---
 
-## Command Entry
+## Command entry
 
-Wired in `cli/index.ts` near other top-level subcommands:
+Wired in `cli/index.ts`:
 
 ```
 trellis uninstall [-y|--yes] [--dry-run]
@@ -33,298 +31,225 @@ trellis uninstall [-y|--yes] [--dry-run]
 
 | Flag | Type | Effect |
 |------|------|--------|
-| `-y, --yes` | boolean | Skip the `Continue?` confirmation prompt. |
-| `--dry-run` | boolean | Print the plan and exit without modifying anything. |
+| `-y, --yes` | boolean | Skip the `Continue?` confirmation prompt |
+| `--dry-run` | boolean | Print the plan and exit without modifying anything |
 
-There are no `--platform <name>` or `--keep-config` flags. The design is intentionally all-or-nothing: partial uninstall (e.g. "remove Trellis from Cursor only, leave Claude Code") is **out of scope** because the manifest does not partition by platform — see *Common Pitfalls* below.
-
-The command surface lives in `commands/uninstall.ts:uninstall` and is the only export consumed by `cli/index.ts`. The `UninstallOptions` interface in the same file mirrors the two CLI flags 1:1.
+There is no `--platform` or `--keep-config` flag. The manifest is a flat `Record<posixPath, sha256>` and does not partition by platform or feature; the design is all-or-nothing. `UninstallOptions` in `commands/uninstall.ts` mirrors the two flags.
 
 ---
 
-## Plan Composition
+## Plan composition
 
-The command builds a plan first, prints it, optionally prompts, then executes. Plan composition is a pure function of `cwd` + manifest contents.
+The command builds a plan, prints it, optionally prompts, then executes. Plan composition is a pure function of `cwd` and manifest contents.
 
-### Pre-checks (before any planning)
+### Pre-checks
 
-`commands/uninstall.ts:uninstall` performs two pre-checks at the top:
-
-1. **`.trellis/` must exist.** If missing, print a gray "not installed" message and return cleanly (exit 0). This is the idempotent re-run path.
-2. **Manifest must exist and be non-empty.** `loadHashes(cwd)` returns `{}` when `.trellis/.template-hashes.json` is missing or unreadable. Without the manifest there is no way to distinguish trellis-owned platform files from user-owned ones, so the command refuses to proceed and exits with a red error message + `process.exit(1)`. Users in this state are told they may delete `.trellis/` manually.
+1. **Homedir guard.** `isCwdHomedir()` refuses to run in the user's home directory unless `TRELLIS_ALLOW_HOMEDIR=1`; a manifest poisoned by a buggy install would otherwise unlink global runtime data.
+2. **`.trellis/` must exist.** If missing, print a gray "not installed" message and return cleanly (exit 0). This is the idempotent re-run path.
+3. **Manifest must be non-empty.** `loadHashes(cwd)` returns `{}` when the manifest is missing or unreadable. Without it there is no way to distinguish trellis-owned files from user-owned ones, so the command exits 1 with a message telling the user they may delete `.trellis/` manually.
+4. **Manifest self-heal.** `pruneOrphanManifestKeys(cwd, getConfiguredPlatforms(cwd), hashes)` removes manifest keys that no current configurator and no migration owns, before planning. This is what stops a poisoned entry such as `.claude/projects/<session>.jsonl` from reaching the deletion list.
 
 ### Planner — `utils/managed-removal.ts:buildManagedRemovalPlan`
 
-Inputs: `cwd`, `hashes` (manifest record).
-
-For every POSIX path in `hashes`:
+Inputs: `cwd`, the pruned `hashes`. For every POSIX path:
 
 1. Resolve the absolute path via `path.join(cwd, ...posixPath.split("/"))`.
-2. Look up the path in the structured-files dispatch table (see below).
-3. **No structured spec match** → record as a plain `PlannedDeletion`. If the file is missing on disk, the entry is still recorded with `missing: true` (so the summary can report it as "skipped" without confusing it with a successful deletion).
-4. **Spec match, file missing on disk** → record as `PlannedDeletion { missing: true }`. The scrubber is not invoked.
-5. **Spec match, file present** → read the file, run the scrubber:
-   - If the scrubber returns `fullyEmpty: true`, record as `PlannedDeletion { missing: false }`. The file will be unlinked just like any other manifest entry.
-   - Otherwise, record as `PlannedModification` carrying the pre-computed `ScrubResult` (the post-scrub content) plus the `reason` string for the human-readable plan output.
+2. Look up the path in the structured-file dispatch table.
+3. **No spec match** → `PlannedDeletion`, with `missing: true` when the file is absent so the summary can count it as skipped.
+4. **Spec match, file absent** → `PlannedDeletion { missing: true }`; the scrubber is not invoked.
+5. **Spec match, file present** → read it, run the scrubber. `fullyEmpty: true` becomes a `PlannedDeletion`; otherwise a `PlannedModification` carrying the post-scrub content and the dispatch entry's `reason`.
 
-`removeTrellisDir` is set to `true` unconditionally — by the time
-`buildManagedRemovalPlan` runs, we have already verified `.trellis/` exists.
+`removeTrellisDir` is set to `true` unconditionally; `.trellis/` existence was checked before planning.
 
-The shared planner also supports `strictPaths: true` for reversible ablation.
-`uninstall` deliberately uses the default compatibility mode so this extraction
-does not change its established best-effort behavior; strict containment,
-leaf-symlink, and malformed-mixed-file refusal belong to `trellis ablate`.
+The same planner serves reversible ablation with `strictPaths: true`. `uninstall` uses the default compatibility mode so its established best-effort behavior does not change; strict containment, leaf-symlink handling, and malformed-mixed-file refusal belong to `trellis ablate`.
 
-### Structured-file dispatch table — `utils/managed-removal.ts:buildStructuredFileSpecs`
+### Structured-file dispatch table — `buildStructuredFileSpecs`
 
-A `Map<posixPath, StructuredFileSpec>` built once per command invocation. Each entry pairs a manifest-listed config file with the scrubber that knows how to surgically edit it. Current entries:
+A `Map<posixPath, StructuredFileSpec>` built once per invocation:
 
-| Manifest path | Scrubber | Hooks-JSON mode |
+| Manifest path | Scrubber | Reason |
 |---|---|---|
-| `.claude/settings.json` | `scrubHooksJson` | `nested` |
-| `.gemini/settings.json` | `scrubHooksJson` | `nested` |
-| `.factory/settings.json` | `scrubHooksJson` | `nested` |
-| `.codebuddy/settings.json` | `scrubHooksJson` | `nested` |
-| `.qoder/settings.json` | `scrubHooksJson` | `nested` |
-| `.codex/hooks.json` | `scrubHooksJson` | `nested` |
-| `.cursor/hooks.json` | `scrubHooksJson` | `flat` |
-| `.github/copilot/hooks.json` | `scrubHooksJson` | `flat` |
-| `.opencode/package.json` | `scrubOpencodePackageJson` | n/a |
-| `.pi/settings.json` | `scrubPiSettings` | n/a |
-| `.codex/config.toml` | `scrubCodexConfigToml` | n/a |
-| `AGENTS.md` | `scrubManagedMarkdownBlock` | n/a |
+| `.claude/settings.json` | `scrubHooksJson` | Strip Trellis hooks; preserve user fields |
+| `AGENTS.md` | `scrubManagedMarkdownBlock` | Strip the Trellis managed block; preserve user instructions |
 
-`AGENTS.md` is not a hooks-JSON file — it's a mixed-ownership markdown file. Trellis owns only the `<!-- TRELLIS:START/END -->` block (markers exported from `update.ts`); the user owns everything outside it. It shares `scrubManagedMarkdownBlock` with the Copilot-instructions scrubber: strip the block, keep the rest, and only fall through to deletion (`fullyEmpty`) when nothing user-authored remains. Before this spec was added, `AGENTS.md` had no dispatch-table row and was `unlinkSync`'d whole by the plain-deletion path, destroying any pre-existing user content outside the block.
+`AGENTS.md` is a mixed-ownership markdown file: Trellis owns only `<!-- TRELLIS:START -->` … `<!-- TRELLIS:END -->` (markers exported from `utils/managed-paths.ts`), and everything outside the block belongs to the user. The scrubber strips the block, keeps the rest, and falls through to deletion only when nothing user-authored remains. Before this spec existed, `AGENTS.md` had no dispatch row and the plain-deletion path unlinked it whole.
 
-Adding a new platform that ships a structured config file means adding one row to this table — the planner picks it up automatically. **Per-file scrub semantics live in `uninstall-scrubbers.md`; do not duplicate them here.**
+The `scrub` callback receives `(content, deletedPaths)`; `deletedPaths` is the full set of manifest-listed POSIX paths for this run, used by the hooks scrubber to recognize Trellis-managed command strings without matching user hooks that merely mention a path.
 
-The `StructuredFileSpec.scrub` callback receives `(content, deletedPaths)`. `deletedPaths` is the full set of manifest-listed POSIX paths for *this uninstall*, used by hooks-JSON scrubbers to identify trellis-managed `command` strings without false-matching on user-added hooks that merely mention the path in an `echo` or comment.
+**Per-file scrub semantics live in `uninstall-scrubbers.md`; do not duplicate them here.** A new structured file means one new row here plus a scrubber there.
 
 ### Plan rendering — `commands/uninstall.ts:renderPlan`
 
-Two-column output:
-
-- **Will be deleted (N entries)** — the un-missing deletions plus a synthetic `WORKFLOW/` line representing the `.trellis/` directory itself (only printed if the directory still exists, which it always should after the pre-check).
-- **Will be modified (N files)** — the structured-file modifications, each annotated with the `reason` from its dispatch entry.
-- **Skipped** — a gray footer counting manifest entries already missing from disk (still recorded in the plan but not actionable).
-
-This is purely cosmetic; the plan object itself drives execution.
+Two-column output: **Will be deleted (N entries)** including a synthetic `WORKFLOW/` line for `.trellis/`, and **Will be modified (N files)** with each modification's `reason`. A gray footer counts manifest entries already missing from disk. The rendering is cosmetic; the plan object drives execution.
 
 ---
 
-## Confirmation & Dry Run
+## Confirmation and dry run
 
-After printing the plan:
+1. **`--dry-run`** — print "Dry run — no files were modified." and return. No prompt, no mutation.
+2. **`--yes`** — skip the prompt, execute.
+3. **Otherwise** — `Continue? [Y/n]`, default `Y`.
 
-1. **`--dry-run`** — print "Dry run — no files were modified." and return. No prompt, no mutation, no `process.exit`.
-2. **`--yes`** — skip prompt, go straight to execution.
-3. **Otherwise** — prompt `Continue? [Y/n]` (default `Y`) via inquirer.
-
-### Non-TTY guard
-
-If `process.stdin.isTTY` is false **and** neither `--yes` nor `--dry-run` is set, the command refuses to prompt and exits non-zero with a red message instructing the user to pass `--yes` or `--dry-run`. This is a deliberate fail-closed UX choice that mirrors `trellis update` in scripted environments. The brief `readline.createInterface(...).close()` call before exit is a defensive ref-release in case anything else opened stdin (mostly defensive — the process is about to exit anyway).
-
-If the user answers "no" at the prompt, print a yellow "Uninstall cancelled. No files modified." and return. **No partial execution; no rollback needed.**
+**Non-TTY guard.** When stdin is not a TTY and neither flag is set, the command refuses to prompt and exits non-zero, instructing the user to pass `--yes` or `--dry-run`. Answering "no" prints a yellow cancellation line and returns with no partial execution.
 
 ---
 
-## Plan Execution — `utils/managed-removal.ts:executeManagedRemovalPlan`
+## Execution — `utils/managed-removal.ts:executeManagedRemovalPlan`
 
-Five ordered phases. The order matters for partial-failure recovery (an interrupted uninstall leaves the project in a more-recoverable state):
+Phases, ordered so an interrupted run leaves a more recoverable state:
 
-### Phase 1 — Modifications first
+### Phase 1 — Modifications
 
-Write each `PlannedModification.result.content` to its `absPath` via `fs.writeFileSync`. Doing this **before** deletions means that if a later step crashes, structured config files have at least had their trellis fragments stripped. User data inside those files (other deps in `package.json`, other hooks in `settings.json`, custom keys) is preserved.
+Write each `PlannedModification.result.content` with `fs.writeFileSync`. Doing this before deletions means a later crash still leaves the structured files with their Trellis fragments stripped while user data inside them survives.
 
 ### Phase 2 — File deletions
 
-For each `PlannedDeletion` where `missing` is false, `fs.unlinkSync(absPath)`. Errors are caught and silently skipped — see *Best-Effort Cleanup* in *Boundaries*.
+`fs.unlinkSync` each non-missing `PlannedDeletion`. Errors are swallowed. The POSIX parent of every deleted file is collected as a candidate for emptiness pruning.
 
-While deleting, the parent directory of each deleted file is added to a `Set<string>` of `deletedDirCandidates` (POSIX dirname of the manifest path). These are the directories that may have just become empty and are eligible for pruning.
+### Phase 3 — Drop `.trellis/`
 
-### Phase 3 — Drop `.trellis/` recursively
-
-`fs.rmSync(trellisDir, { recursive: true, force: true })`. Whole directory tree gone in one call. This is unconditional within `executeManagedRemovalPlan`; the gates all live earlier in `uninstall()` — the pre-checks that the directory exists and a manifest is present, the confirmation prompt (or `--yes`), and the *Dirty-Data Guard* below.
+`fs.rmSync(trellisDir, { recursive: true, force: true })`. The gates all ran earlier: pre-checks, the dirty-data guard, the confirmation prompt.
 
 ### Phase 4 — Prune empty managed sub-directories
 
-For every dir in `deletedDirCandidates`, call `cleanupEmptyDirs(cwd, dirPosix)` (re-exported from `commands/update.ts`). This walks the directory bottom-up and removes any sub-directory that became empty after Phase 2 — but it explicitly **refuses to remove managed root dirs** (`.claude`, `.cursor`, `.codex`, etc.) because the normal `update` flow needs them to persist.
+For each candidate, `cleanupEmptyDirs(cwd, dirPosix)` from `utils/managed-paths.ts` walks bottom-up and removes directories that became empty. It refuses to remove a managed root directory, because `update` needs those to persist. It also accepts retired platform directories (`RETIRED_PLATFORM_DIRS`) as prunable, so a project that came through a retirement migration does not keep empty shells of those directories.
 
 ### Phase 5 — Prune empty managed root directories
 
-This is the uninstall-only fixup that `cleanupEmptyDirs` deliberately won't do. After Phase 4, a platform root like `.claude` may be sitting empty (every nested file removed, every nested empty subdir already pruned). During uninstall there is no reason to keep it, so we walk `ALL_MANAGED_DIRS` (excluding `DIR_NAMES.WORKFLOW` because Phase 3 already handled it), sorted **deepest-first** by slash count, and `rmdirSync` each one that is empty.
+`ALL_MANAGED_DIRS` minus `.trellis` (handled in Phase 3) is walked deepest-first by slash count. Each empty directory is `rmdirSync`'d, then the loop walks upward while parents are empty. Deepest-first matters: `.claude/skills` must go before `.claude`, or the parent rmdir fails on a non-empty directory.
 
-After removing a deepest dir (e.g. `.agents/skills`), the loop walks **upward** until it hits a non-empty parent or runs out of POSIX path. This handles cases like:
-- `.agents/skills` empty → remove → `.agents` may now be empty → remove → done.
-
-The deepest-first sort matters: if we walked `ALL_MANAGED_DIRS` in registry order and tried to remove `.agents` before `.agents/skills`, the rmdir would fail because the dir was non-empty.
-
-Returns `{ deletedFiles, modifiedFiles, deletedDirs }` for the green summary line.
+Returns `{ deletedFiles, modifiedFiles, deletedDirs }` for the summary line.
 
 ---
 
-## `.trellis/` Handling
+## `.trellis/` handling
 
-`.trellis/` is removed in its entirety — there is no `--keep-config` or `--keep-tasks` flag. This includes:
+`.trellis/` is removed whole — no `--keep-config`, no `--keep-tasks`:
 
 | Subdirectory | Status |
 |---|---|
-| `.trellis/scripts/` | Removed (template-managed). |
-| `.trellis/spec/` | Removed (managed via `update.skip` semantics during `update`, but uninstall removes everything). |
-| `.trellis/tasks/` | Removed (user data). |
-| `.trellis/workspace/` | Removed (user journal). |
-| `.trellis/.runtime/` | Removed (session state). |
-| `.trellis/config.yaml` | Removed (user config). |
-| `.trellis/.developer` | Removed. |
-| `.trellis/.current-task` | Removed. |
-| `.trellis/.template-hashes.json` | Removed. |
+| `.trellis/scripts/` | Removed (template-managed) |
+| `.trellis/spec/` | Removed (user specs; protected during update, gone here) |
+| `.trellis/tasks/` | Removed (user data) |
+| `.trellis/workspace/` | Removed (journals) |
+| `.trellis/.runtime/` | Removed (session state) |
+| `.trellis/config.yaml` | Removed |
+| `.trellis/.developer` | Removed |
+| `.trellis/.current-task` | Removed |
+| `.trellis/.template-hashes.json` | Removed |
 
-This is **deliberately destructive** for user data inside `.trellis/`. Users are responsible for backing up `spec/`, `tasks/`, or `workspace/` before running `uninstall` if they want history preserved — the command does not create a backup itself. The plan output prints `WORKFLOW/  (entire directory — including your specs, task PRDs, journals, and memory)` so this is visible before the confirmation prompt.
+This is deliberately destructive for user data. The plan prints `WORKFLOW/ (entire directory — including your specs, task PRDs, journals, and memory)` before the prompt, and the command creates no backup. A "soft uninstall" that leaves orphan `.trellis/` content is a worse state than either endpoint: the leftovers reference removed scripts and sub-agent configs. There is no half-Trellis mode.
 
-> Rationale: a "soft uninstall" that leaves orphan `.trellis/` content behind is a worse state than either fully-installed or fully-uninstalled — the leftover files reference removed scripts (`.trellis/scripts/`) and broken sub-agent configs (`.trellis/tasks/<id>/implement.jsonl` pointing at deleted spec files). Either keep Trellis or remove it cleanly. There is no half-Trellis mode.
+### Dirty-data guard — `collectUncommittedTrellisData`
 
-### Dirty-Data Guard — `collectUncommittedTrellisData`
+`.trellis/spec/`, `.trellis/tasks/`, and `.trellis/workspace/` are user-authored and deleted with no backup. `uninstall()` calls `collectUncommittedTrellisData(cwd)` after rendering the plan and before the prompt. It runs `git status --porcelain -- .trellis/spec .trellis/tasks .trellis/workspace` and returns modified, staged, and untracked paths. A non-git repo or a missing `git` returns `[]`, and the guard is a no-op.
 
-`.trellis/spec/`, `.trellis/tasks/`, and `.trellis/workspace/` are the same subdirectories `update.ts` marks PROTECTED (user-authored specs, task PRDs, journals). Because Phase 3 deletes them with no backup, `uninstall()` calls `collectUncommittedTrellisData(cwd)` right after `renderPlan` (before the dry-run exit and before the confirmation prompt). It shells out to `git status --porcelain -- .trellis/spec .trellis/tasks .trellis/workspace` and returns the list of modified/staged/untracked paths under those three dirs. A non-git repo, or `git` being unavailable, makes it return `[]` — the guard is a no-op in that case, and uninstall proceeds exactly as it did before this fix.
-
-- **Any hits** print a red warning (up to 20 paths, then a "`… and N more`" tail) before the prompt/dry-run message.
-- **Interactive runs** (no `--yes`) only see the warning; the existing `Continue? [Y/n]` prompt is the abort point.
-- **`--dry-run`** shows the warning too (for visibility) but returns before any fail-closed check, since dry-run never mutates anything.
-- **Scripted `--yes` runs fail closed**: if uncommitted data was found and `--dry-run` was not passed, the command prints an error and `process.exit(1)`s *before* `executeManagedRemovalPlan` runs any write/unlink/rm — unless the environment variable `TRELLIS_ALLOW_DIRTY_UNINSTALL=1` is set, which mirrors the existing homedir-guard bypass pattern (`utils/cwd-guard.ts`).
-
-See [Filesystem Safety § Destructive-op ownership / backup gate](./filesystem-safety.md) for the cross-cutting contract this guard implements.
+- **Hits** print a red warning (up to 20 paths, then "… and N more").
+- **Interactive runs** see the warning; the existing prompt is the abort point.
+- **`--dry-run`** shows the warning but never fails closed.
+- **Scripted `--yes` runs fail closed**: with uncommitted data and no `--dry-run`, the command exits 1 before any write, unlink, or rm — unless `TRELLIS_ALLOW_DIRTY_UNINSTALL=1` is set, mirroring the homedir bypass.
 
 ---
 
 ## Boundaries
 
-### What `uninstall` will NOT do
+### What `uninstall` does not do
 
-- **Touch any file outside `.template-hashes.json`.** User-added scripts inside `.claude/hooks/`, custom commands inside `.cursor/commands/`, project-local agents the user defined themselves — all preserved. Test `#7` in `test/commands/uninstall.integration.test.ts` covers this.
-- **Mutate user-authored sections of structured config.** Scrubbers strip *only* trellis-emitted entries. Other deps in `package.json`, other event hooks in `settings.json`, custom `[features]` table entries in `config.toml` — all preserved. Test `#8` covers this for `.claude/settings.json`.
-- **Touch git history.** No `git add`, no `git commit`, no `git rm`. The user is expected to commit the post-uninstall state themselves. (Same convention as `update`.)
-- **Touch `~/.codex/config.toml` or any other user-level config.** Codex's hook activation flag (`features.hooks = true`) lives in the user's home config; we never edit that. We do remove the project-local `.codex/config.toml`, which only contains `project_doc_fallback_filenames` + a comment block.
-- **Reverse migrations.** If a user originally installed v0.4 and migrated to v0.5, `uninstall` removes the v0.5-shape files (whatever the current manifest contains). It does not reconstruct any v0.4 files.
+- **Touch a file outside `.template-hashes.json`.** User-added scripts in `.claude/hooks/`, user-defined agents, pre-existing `AGENTS.md` content outside the managed block — all preserved. Test `#7` covers the first; `test/commands/init-uninstall-overdelete.integration.test.ts` covers the markdown case.
+- **Mutate user-authored sections of structured config.** Scrubbers strip only Trellis-emitted entries; other `settings.json` keys (`env`, `model`, `permissions`, `enabledPlugins`) survive. Test `#8`.
+- **Touch git history.** No `git add`, no `git commit`, no `git rm`. The user commits the post-uninstall state.
+- **Reverse migrations.** If a user installed an older version and migrated, uninstall removes the current manifest's files and reconstructs nothing.
 
 ### Best-effort cleanup
 
-Phases 2, 4, 5 all use try/catch with empty handlers. Permission errors on individual files or directories are swallowed. The summary's "deleted N files" count will under-report if any of these errors fire. We accept this trade-off: aborting halfway through uninstall would leave the user in a worse state than completing best-effort.
+Phases 2, 4, and 5 use try/catch with empty handlers. The summary under-reports if an error fires. Aborting halfway would leave a worse state than finishing.
 
-If a user reports "uninstall didn't remove file X", the diagnosis path is:
+When a user reports a file surviving uninstall, check: was it in the manifest (if not, it was never Trellis-owned), was it blocked by permissions or AV, and was it inside a structured file that scrubbed to non-empty?
 
-1. Did the file exist in `.trellis/.template-hashes.json` before the uninstall? (If not, it was never trellis-owned.)
-2. Did permissions or AV software block the unlink? (`ls -la` the path post-uninstall.)
-3. Was the file inside a structured config that scrubbed-but-was-not-fully-empty? (Check the file content.)
+### Manifest as the scope contract
 
-### Manifest as scope contract
+- In manifest, no structured spec → unlink.
+- In manifest, structured spec, scrub returns `fullyEmpty` → unlink.
+- In manifest, structured spec, content remains → write back the trimmed content.
+- Not in manifest → invisible.
 
-Every behavior decision flows from "is this path in the manifest?":
-
-- Path in manifest, no structured spec → unlink.
-- Path in manifest, structured spec, scrub returns `fullyEmpty` → unlink.
-- Path in manifest, structured spec, scrub keeps content → write back trimmed content.
-- Path NOT in manifest → invisible to uninstall.
-
-The corollary: when adding a new platform/template that emits a structured config file, **you MUST** (a) add the path to `.template-hashes.json` (which happens automatically through `collectPlatformTemplates`) and (b) add a `StructuredFileSpec` row to `buildStructuredFileSpecs`. Forgetting (b) means uninstall will outright unlink the config file and take any user-added neighbors with it.
+The corollary: a new structured config file requires both manifest tracking (automatic through `collectPlatformTemplates`) and a `StructuredFileSpec` row. Without the row, the file is unlinked whole and any user neighbors go with it.
 
 ---
 
-## Common Pitfalls
+## Common pitfalls
 
-### 1. "Per-platform uninstall" is not supported
+### 1. "Per-platform uninstall" does not exist
 
-There is no `--platform claude-code` flag. Reason: the manifest does not partition by platform — it is a flat `Record<posixPath, sha256>`. Inferring "this entry belongs to Claude Code" would mean prefix-matching `.claude/`, which is fragile (`.agents/skills/` is shared by Codex and Pi; `.github/copilot/` lives outside the platform-name pattern).
+There is no `--platform` flag. The manifest is a flat path→hash record, so inferring ownership by prefix would be a guess. Removing one part of an install while keeping the rest is not a supported operation; uninstall is a single-shot full removal.
 
-If a user wants to remove just one platform's files, the path is `trellis update` after editing `config.yaml`'s platform list — that flow knows how to deconfigure platforms cleanly. `uninstall` is a single-shot full removal.
+### 2. Adding a structured config file without a scrubber
 
-### 2. Adding a new structured config file without a scrubber
+**Symptom**: a user's custom keys in a newly managed JSON file are gone after uninstall — the file was unlinked because the planner had no spec.
 
-**Symptom**: User runs `uninstall`, finds their custom keys in `.newplatform/settings.json` are gone — the entire file got unlinked because the planner had no `StructuredFileSpec` for it.
+**Cause**: the manifest tracks the file, but `buildStructuredFileSpecs` lacks a row, so the planner takes the plain-deletion branch.
 
-**Cause**: Manifest tracks the file (good — the planner sees it), but `buildStructuredFileSpecs` lacks a row for it, so the planner falls into the "plain deletion" branch.
+**Fix**: add the spec row and its scrubber in the same change; see `uninstall-scrubbers.md` for the contract.
 
-**Fix**: Always add a `StructuredFileSpec` row at the same time you add the new platform's manifest-tracked structured config. The companion scrubber goes in `utils/uninstall-scrubbers.ts` — see `uninstall-scrubbers.md` for the contract.
+### 3. Forgetting that `cleanupEmptyDirs` refuses root dirs
 
-### 3. Forgetting that `cleanupEmptyDirs` won't touch root dirs
+**Symptom**: an empty `.claude/` survives.
 
-**Symptom**: After uninstall, `.cursor/` is empty but still present.
+**Cause**: `cleanupEmptyDirs` refuses anything in `ALL_MANAGED_DIRS` because `update` needs those roots. Phase 5 is the uninstall-only fixup.
 
-**Cause**: `cleanupEmptyDirs` (shared with `update.ts`) refuses to remove anything in `ALL_MANAGED_DIRS` because during `update` those dirs must persist. Phase 5 of `executeManagedRemovalPlan` is the uninstall-specific fixup that goes back and prunes them.
-
-**Fix**: This is already handled correctly. If you ever modify Phase 5 (e.g. to add an exception), make sure the deepest-first sort is preserved — otherwise nested managed dirs (`.agents/skills`) will leak.
+**Fix**: already handled. If Phase 5 changes, preserve the deepest-first sort or nested managed directories leak.
 
 ### 4. Manifest drift after manual edits
 
-**Symptom**: User manually deleted some Trellis files, then runs `uninstall`. Plan shows "skipped N entries" for those files (they were missing on disk), but the unrelated structured-config phase still works correctly.
+**Symptom**: the plan shows "skipped N entries" for files the user deleted by hand; the structured-file phase still works.
 
-**Cause**: Working as designed. The planner records `missing: true` for any manifest-listed file that is gone, then skips it during execution.
+**Cause**: working as designed — missing entries are recorded and skipped.
 
-**Note**: There is no "manifest is stale, please run `update` first" warning — uninstall is the user's exit hatch and should not require any prior intervention.
+There is no "manifest is stale, run update first" warning; uninstall is the exit hatch and requires no prior intervention.
 
-### 5. Codex `[features] hooks = true` survives uninstall
+### 5. Hooks-JSON command matching is structural, not substring
 
-**Symptom**: User uninstalls Trellis but `~/.codex/config.toml` still has `[features]\nhooks = true`.
-
-**Cause**: That flag is in the **user-level** Codex config, not project-local. Trellis never wrote to it (the README+the project `.codex/config.toml` comment block instruct the user to add it manually). `uninstall` therefore does not remove it.
-
-**Fix**: Document this in the future — add a closing reminder to the green summary if Codex was one of the configured platforms. Currently silent.
-
-### 6. Hooks-JSON command-string matching is structural, not substring
-
-The hooks-JSON scrubber matches on the *trailing whitespace-delimited token* of each `command`, not arbitrary substring. A user-defined hook whose body merely echoes a deleted path (`echo "see .claude/hooks/session-start.py"`) will NOT be removed — its trailing token is `inspiration"`, not the manifest path. This is the correct behavior; see `uninstall-scrubbers.md` for the full matching contract.
-
-If you ever need to extend the scrubber to match different command shapes (e.g. quoted paths, `--script=path` flags), update both `uninstall-scrubbers.ts` and the hooks-JSON tests in `test/utils/uninstall-scrubbers.test.ts` — `uninstall.ts` itself does not need to change.
+The scrubber matches the trailing whitespace-delimited token of each `command`. A user hook whose body merely echoes a deleted path (`echo "see .claude/hooks/session-start.py"`) is preserved, because its trailing token is not the manifest path. See `uninstall-scrubbers.md` for the full matching contract; changing command shapes means changing the scrubber and its tests, not `uninstall.ts`.
 
 ---
 
-## Test Conventions
+## Test conventions
 
-Tests live in `packages/cli/test/commands/uninstall.integration.test.ts`. The file pattern: each test runs `init({ ..., force: true })` in a fresh tmpdir to set up a real Trellis install, then exercises one path through `uninstall()`.
+Tests live in `packages/cli/test/commands/uninstall.integration.test.ts`. Each runs `init({ yes: true, claude: true, force: true })` in a fresh tmpdir, then exercises one path.
 
-Two behaviors documented above have their own dedicated integration test files rather than living in the main table below: the `AGENTS.md` block-scrub fix is covered by `test/commands/init-uninstall-overdelete.integration.test.ts`, and the *Dirty-Data Guard* is covered by `test/commands/uninstall-dirty-guard.integration.test.ts` (skipped when `git`/`python3` are unavailable, since it shells out to real `git status`).
-
-Reference cases (number = test ID in the file):
+Two behaviors have dedicated files: the `AGENTS.md` block-scrub fix is in `init-uninstall-overdelete.integration.test.ts`, and the dirty-data guard is in `uninstall-dirty-guard.integration.test.ts` (skipped when `git` or `python3` is unavailable, since it shells out to real `git status`).
 
 | # | Scenario | What it pins down |
 |---|---|---|
-| 1 | `.trellis/` missing | Friendly no-op exit, no error. |
-| 2 | `.trellis/` present, manifest missing | Error exit (manual cleanup hint). |
-| 3 | `init claude+cursor → uninstall` | Project is byte-clean afterwards. |
-| 4 | `--dry-run` | No filesystem mutation. |
-| 5 | Prompt `n` | Aborts with no mutation. |
-| 6 | User-modified manifest file is still removed | Manifest membership trumps modification state. |
-| 7 | User-added file in managed dir survives | Manifest is the scope boundary. |
-| 8 | `.claude/settings.json` with extra user fields | Scrubber preserves user fields, strips trellis hooks. |
-| 8a | Empty managed dirs pruned (Kilo case, no structured config) | Phase 4+5 cleanup. |
-| 8b | Platform root survives when scrubbing leaves residual content | Phase 5 only prunes empty roots. |
+| 1 | `.trellis/` missing | Friendly no-op exit |
+| 2 | `.trellis/` present, manifest missing | Error exit with a manual-cleanup hint |
+| 3 | init → uninstall | Project is byte-clean afterwards |
+| 4 | `--dry-run` | No filesystem mutation |
+| 5 | Prompt `n` | Aborts with no mutation |
+| 6 | User-modified manifest file | Still removed — manifest membership beats modification state |
+| 7 | User-added file in a managed dir | Survives — manifest is the scope boundary |
+| 8 | `.claude/settings.json` with extra user fields | Scrubber preserves user fields, strips Trellis hooks |
 
-When adding a new structured-config platform:
-
-1. Add a row to the dispatch table.
-2. Write a unit test in `test/utils/uninstall-scrubbers.test.ts` for the scrubber itself.
-3. Add an integration test in this file mirroring `#8` — init that platform, write some user-owned fields into the structured config, uninstall, assert the user fields survive and the trellis fields are gone.
-
-Do **not** mock `fs` for these tests; they all use real tmpdirs. The pattern is: `beforeEach` makes a tmpdir and `chdir`'s into it, `afterEach` restores `cwd` and `rmSync` the tmpdir. This catches Windows path bugs, permission issues, and unintended side effects that a mocked fs would hide.
+Do not mock `fs` for these tests; they use real tmpdirs. `beforeEach` makes a tmpdir and chdirs into it; `afterEach` restores `cwd` and removes it. That catches path and permission bugs a mocked fs would hide.
 
 ---
 
-## Reference Symbols
+## Reference symbols
 
 | Symbol | Location |
 |---|---|
 | `uninstall` | `commands/uninstall.ts:uninstall` |
 | `UninstallOptions` | `commands/uninstall.ts:UninstallOptions` |
+| `collectUncommittedTrellisData` | `commands/uninstall.ts:collectUncommittedTrellisData` (exported) |
 | `buildStructuredFileSpecs` | `utils/managed-removal.ts:buildStructuredFileSpecs` |
 | `buildManagedRemovalPlan` | `utils/managed-removal.ts:buildManagedRemovalPlan` |
-| `renderPlan` | `commands/uninstall.ts:renderPlan` |
-| `promptContinue` | `commands/uninstall.ts:promptContinue` |
 | `executeManagedRemovalPlan` | `utils/managed-removal.ts:executeManagedRemovalPlan` |
-| `StructuredFileSpec` | `utils/managed-removal.ts:StructuredFileSpec` |
-| `PlannedDeletion` / `PlannedModification` / `ManagedRemovalPlan` | `utils/managed-removal.ts` |
+| `StructuredFileSpec`, `PlannedDeletion`, `PlannedModification`, `ManagedRemovalPlan` | `utils/managed-removal.ts` |
+| `renderPlan` | `commands/uninstall.ts:renderPlan` |
 | `loadHashes` | `utils/template-hash.ts:loadHashes` |
-| `cleanupEmptyDirs` | `commands/update.ts:cleanupEmptyDirs` (re-exported) |
-| `ALL_MANAGED_DIRS` / `isManagedRootDir` | `configurators/index.ts` |
-| `DIR_NAMES.WORKFLOW` | `constants/paths.ts:DIR_NAMES` |
-| `collectUncommittedTrellisData` | `commands/uninstall.ts:collectUncommittedTrellisData` (exported) |
-| `TRELLIS_ALLOW_DIRTY_UNINSTALL` (env bypass) | checked via `dirtyUninstallBypassEnabled` in `commands/uninstall.ts` |
-| Scrubbers (`scrubHooksJson`, `scrubOpencodePackageJson`, `scrubPiSettings`, `scrubCodexConfigToml`, `scrubManagedMarkdownBlock`) | `utils/uninstall-scrubbers.ts` — see `uninstall-scrubbers.md` |
+| `pruneOrphanManifestKeys` | `utils/manifest-prune.ts:pruneOrphanManifestKeys` |
+| `cleanupEmptyDirs`, `RETIRED_PLATFORM_DIRS`, `isRetiredPlatformPath` | `utils/managed-paths.ts` |
+| `ALL_MANAGED_DIRS`, `isManagedRootDir`, `getConfiguredPlatforms` | `configurators/index.ts` |
+| `TRELLIS_ALLOW_DIRTY_UNINSTALL` | checked by `dirtyUninstallBypassEnabled` in `commands/uninstall.ts` |
+| `TRELLIS_ALLOW_HOMEDIR` | `utils/cwd-guard.ts` |
+| Scrubbers | `utils/uninstall-scrubbers.ts` — see `uninstall-scrubbers.md` |

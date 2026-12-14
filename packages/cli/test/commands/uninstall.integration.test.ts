@@ -76,12 +76,11 @@ describe("uninstall() integration", () => {
   });
 
   it("#3 init → uninstall → project is clean", async () => {
-    await init({ yes: true, claude: true, cursor: true, force: true });
+    await init({ yes: true, claude: true, force: true });
 
     // Sanity: init wrote things.
     expect(fs.existsSync(path.join(tmpDir, ".trellis"))).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, ".cursor"))).toBe(true);
 
     const hashesBefore = loadHashes(tmpDir);
     expect(Object.keys(hashesBefore).length).toBeGreaterThan(0);
@@ -92,21 +91,16 @@ describe("uninstall() integration", () => {
     expect(fs.existsSync(path.join(tmpDir, ".trellis"))).toBe(false);
 
     // Every opaque manifest path (non-structured files) should be gone.
-    // Structured config files (settings.json/hooks.json/config.toml/
-    // package.json) may legitimately remain when the trellis template
-    // shipped non-trellis fields too (e.g. .claude/settings.json's `env`
-    // and `enabledPlugins`). Such residuals are scrubbed but kept on
-    // disk per the PRD ("settings.json 剥离后若仅剩空 hooks 对象 → 文件被删除；
-    // 否则保留").
-    const STRUCTURED_TAILS = [
-      "/settings.json",
-      "/hooks.json",
-      "/config.toml",
-      "/package.json",
-    ];
+    // Structured config files (settings.json / AGENTS.md) may legitimately
+    // remain when the trellis template shipped non-trellis fields too (e.g.
+    // .claude/settings.json's `env` and `enabledPlugins`). Such residuals are
+    // scrubbed but kept on disk per the PRD ("settings.json 剥离后若仅剩空
+    // hooks 对象 → 文件被删除；否则保留").
+    const STRUCTURED_TAILS = ["/settings.json"];
+    const isStructuredPath = (p: string): boolean =>
+      p === "AGENTS.md" || STRUCTURED_TAILS.some((tail) => p.endsWith(tail));
     const stillPresentOpaque = Object.keys(hashesBefore).filter((p) => {
-      const isStructured = STRUCTURED_TAILS.some((tail) => p.endsWith(tail));
-      if (isStructured) return false;
+      if (isStructuredPath(p)) return false;
       return fs.existsSync(path.join(tmpDir, ...p.split("/")));
     });
     expect(stillPresentOpaque).toEqual([]);
@@ -114,14 +108,13 @@ describe("uninstall() integration", () => {
     // Any structured file that remains must have been scrubbed: it must NOT
     // contain any references to the deleted manifest paths.
     for (const p of Object.keys(hashesBefore)) {
-      const isStructured = STRUCTURED_TAILS.some((tail) => p.endsWith(tail));
-      if (!isStructured) continue;
+      if (!isStructuredPath(p)) continue;
       const abs = path.join(tmpDir, ...p.split("/"));
       if (!fs.existsSync(abs)) continue;
       const text = fs.readFileSync(abs, "utf-8");
       for (const otherPath of Object.keys(hashesBefore)) {
         if (otherPath === p) continue;
-        if (STRUCTURED_TAILS.some((tail) => otherPath.endsWith(tail))) continue;
+        if (isStructuredPath(otherPath)) continue;
         // The deleted file should not be referenced any more.
         expect(text).not.toContain(otherPath);
       }
@@ -164,19 +157,19 @@ describe("uninstall() integration", () => {
   });
 
   it("#6 user-modified trellis file is still deleted (manifest defines scope)", async () => {
-    await init({ yes: true, cursor: true, force: true });
+    await init({ yes: true, claude: true, force: true });
 
-    // Pick any manifest-tracked file under .cursor/ and overwrite it.
+    // Pick any opaque manifest-tracked file under .claude/ and overwrite it.
     const hashesBefore = loadHashes(tmpDir);
-    const cursorTrackedPath = Object.keys(hashesBefore).find((p) =>
-      p.startsWith(".cursor/"),
+    const claudeTrackedPath = Object.keys(hashesBefore).find(
+      (p) => p.startsWith(".claude/") && p.endsWith(".md"),
     );
-    if (!cursorTrackedPath) {
+    if (!claudeTrackedPath) {
       throw new Error(
-        "Test fixture: expected at least one .cursor/ entry in manifest",
+        "Test fixture: expected at least one .claude/ entry in manifest",
       );
     }
-    const abs = path.join(tmpDir, ...cursorTrackedPath.split("/"));
+    const abs = path.join(tmpDir, ...claudeTrackedPath.split("/"));
     fs.writeFileSync(abs, "USER MODIFIED CONTENT\n");
 
     await uninstall({ yes: true });
@@ -199,47 +192,6 @@ describe("uninstall() integration", () => {
     // The cleanup function only removes empty dirs, so .claude/hooks/ must
     // still exist (since user-custom.py lives there) and .claude/ must too.
     expect(fs.existsSync(userHookDir)).toBe(true);
-  });
-
-  it("#8a empty managed sub-dirs and root dir are pruned (kilo: no structured config)", async () => {
-    // Kilo has no hooks.json/settings.json/config.toml/package.json — every
-    // manifest file is opaque and gets deleted, so the entire .kilocode/
-    // tree should disappear, demonstrating both nested-subdir cleanup and
-    // empty-platform-root cleanup.
-    await init({ yes: true, kilo: true, force: true });
-
-    // Detect kilo's actual config dir from manifest entries.
-    const hashesBefore = loadHashes(tmpDir);
-    const kiloEntry = Object.keys(hashesBefore).find(
-      (p) => !p.startsWith(".trellis/") && p !== "AGENTS.md",
-    );
-    if (!kiloEntry) throw new Error("test fixture: no kilo entries found");
-    const kiloRoot = kiloEntry.split("/")[0];
-    expect(fs.existsSync(path.join(tmpDir, kiloRoot))).toBe(true);
-
-    await uninstall({ yes: true });
-
-    // Empty platform root dir should be removed.
-    expect(fs.existsSync(path.join(tmpDir, kiloRoot))).toBe(false);
-  });
-
-  it("#8b platform root dir survives only when scrubbing leaves residual structured content", async () => {
-    // Cursor's hooks.json template contains `{ version: 1, hooks: {...} }`.
-    // After trellis hooks are stripped, `{ version: 1 }` remains — not fully
-    // empty per the scrubber, so the file (and therefore .cursor/) survive.
-    // This documents the boundary of the cleanup contract.
-    await init({ yes: true, cursor: true, force: true });
-    await uninstall({ yes: true });
-
-    // Sub-directories under .cursor/ that became empty should be gone.
-    for (const sub of ["agents", "commands", "hooks", "skills"]) {
-      expect(fs.existsSync(path.join(tmpDir, ".cursor", sub))).toBe(false);
-    }
-    // hooks.json residual (version: 1) keeps .cursor/ alive.
-    if (fs.existsSync(path.join(tmpDir, ".cursor"))) {
-      const remaining = fs.readdirSync(path.join(tmpDir, ".cursor"));
-      expect(remaining).toEqual(["hooks.json"]);
-    }
   });
 
   it("#8 .claude/settings.json with extra user fields keeps user fields, strips trellis hooks", async () => {

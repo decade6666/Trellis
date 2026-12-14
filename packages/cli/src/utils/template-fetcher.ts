@@ -24,7 +24,7 @@ const TEMPLATE_REPO = "gh:mindfold-ai/marketplace";
 /** Map template type to installation path */
 const INSTALL_PATHS: Record<string, string> = {
   spec: ".trellis/spec",
-  skill: ".agents/skills",
+  skill: ".claude/skills",
   command: ".claude/commands",
   full: ".", // Entire project root
 };

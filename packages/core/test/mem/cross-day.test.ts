@@ -5,7 +5,7 @@
  * comparison — long-running cross-day sessions whose start falls outside the
  * window must survive when activity inside it is heavy.
  *
- * Each platform is exercised against the five interval relations:
+ * The Claude adapter is exercised against the five interval relations:
  *   1. Entirely before window  → excluded
  *   2. Entirely after window   → excluded
  *   3. Embedded inside window  → included
@@ -45,12 +45,10 @@ vi.mock("node:os", async () => {
 });
 
 const { claudeListSessions } = await import("../../src/mem/adapters/claude.js");
-const { codexListSessions } = await import("../../src/mem/adapters/codex.js");
 
 import type { MemFilter } from "../../src/mem/types.js";
 
 const CLAUDE_PROJECTS = nodePath.join(fakeHome, ".claude", "projects");
-const CODEX_SESSIONS = nodePath.join(fakeHome, ".codex", "sessions");
 
 function writeJsonl(file: string, lines: readonly unknown[]): void {
   nodeFs.mkdirSync(nodePath.dirname(file), { recursive: true });
@@ -162,44 +160,6 @@ describe("claudeListSessions interval-overlap filter", () => {
       ]);
       setMtime(sessionFile, c.end);
       const r = claudeListSessions(filterForCase(c));
-      expect(r.some((s) => s.id === sessionId)).toBe(c.expectIncluded);
-    });
-  }
-});
-
-// =============================================================================
-// Codex
-// =============================================================================
-
-describe("codexListSessions interval-overlap filter", () => {
-  const projectCwd = "/tmp/cross-day-codex";
-
-  afterEach(() => {
-    rimraf(CODEX_SESSIONS);
-  });
-
-  for (const c of CASES) {
-    it(c.name, () => {
-      const sessionId = `codex-${c.name.split(" ")[0]?.slice(1)}-id`;
-      const startDate = new Date(c.start);
-      const fnameTs = startDate
-        .toISOString()
-        .slice(0, 19)
-        .replace(/T(\d{2}):(\d{2}):(\d{2})/, "T$1-$2-$3");
-      const fileName = `rollout-${fnameTs}-${sessionId}.jsonl`;
-      const yyyy = String(startDate.getUTCFullYear());
-      const mm = String(startDate.getUTCMonth() + 1).padStart(2, "0");
-      const dd = String(startDate.getUTCDate()).padStart(2, "0");
-      const sessionFile = nodePath.join(CODEX_SESSIONS, yyyy, mm, dd, fileName);
-      writeJsonl(sessionFile, [
-        {
-          timestamp: c.start,
-          type: "session_meta",
-          payload: { id: sessionId, cwd: projectCwd },
-        },
-      ]);
-      setMtime(sessionFile, c.end);
-      const r = codexListSessions(filterForCase(c));
       expect(r.some((s) => s.id === sessionId)).toBe(c.expectIncluded);
     });
   }

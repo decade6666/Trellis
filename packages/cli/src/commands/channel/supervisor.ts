@@ -1,5 +1,5 @@
 /**
- * Supervisor process: owns a single worker (claude or codex) and bridges
+ * Supervisor process: owns a single worker (claude) and bridges
  * worker ↔ channel events.jsonl.
  *
  * Run as: `trellis channel __supervisor <channel> <worker> <config-path>`
@@ -23,7 +23,6 @@ import {
 } from "@mindfoldhq/trellis-core/channel";
 
 import { shouldUseSystemPromptFile } from "./adapters/claude.js";
-import type { CodexSandboxMode } from "./adapters/codex.js";
 import { getAdapter, type Provider } from "./adapters/index.js";
 import { appendEvent } from "./store/events.js";
 import { workerFile } from "./store/paths.js";
@@ -41,9 +40,8 @@ export interface SupervisorConfig {
   provider: Provider;
   cwd: string;
   /** Combined worker system prompt: channel protocol prefix + agent body.
-   *  Injected via Claude `--append-system-prompt(-file)` or Codex
-   *  `developerInstructions`. The supervisor also persists it to
-   *  `<worker>.system-prompt.md` and exposes the path as
+   *  Injected via Claude `--append-system-prompt(-file)`. The supervisor also
+   *  persists it to `<worker>.system-prompt.md` and exposes the path as
    *  `view.systemPromptFile` so adapters can avoid OS argv-length limits.
    *  No "initial user prompt" — the worker stays idle until the first
    *  inbox `send --to <worker>` arrives. */
@@ -52,10 +50,8 @@ export interface SupervisorConfig {
   env?: Record<string, string>;
   /** Optional model override. */
   model?: string;
-  /** Resume an existing session/thread if id is provided. */
+  /** Resume an existing session if id is provided. */
   resume?: string;
-  /** Codex-only: overrides the `thread/start` sandbox mode (default `workspace-write`). */
-  sandbox?: CodexSandboxMode;
   /** Auto-kill worker after this many ms (anti-zombie). */
   timeoutMs?: number;
   /** Emit supervisor_warning this many ms before timeout. `<=0` disables it. */
@@ -125,7 +121,7 @@ export async function finalizeSupervisorExit(args: {
 /**
  * Resolve the real launch target for npm `.cmd` shims on Windows.
  *
- * @param provider CLI basename for the provider, such as `codex` or `claude`.
+ * @param provider CLI basename for the provider, such as `claude`.
  * @param cwd Worker launch directory, used to check local `node_modules/.bin` first.
  * @returns Command and prefix arguments that can be passed directly to `spawn()`.
  */
@@ -216,7 +212,6 @@ export async function runSupervisor(
     systemPrompt: config.systemPrompt,
     ...(systemPromptFile ? { systemPromptFile } : {}),
     cwd: config.cwd,
-    sandbox: config.sandbox,
   };
   const args = adapter.buildArgs(view);
 
@@ -374,10 +369,10 @@ export async function runSupervisor(
     })();
   });
   child.on("exit", (code, sig) => {
-    // Codex #1 + #2 fix: synthesise a fallback terminal event when the
-    // adapter never produced one (otherwise `wait --kind done` hangs),
-    // and await any in-flight `killed` append from a concurrent shutdown
-    // before exiting so the event doesn't race the process death.
+    // Synthesise a fallback terminal event when the adapter never produced
+    // one (otherwise `wait --kind done` hangs), and await any in-flight
+    // `killed` append from a concurrent shutdown before exiting so the
+    // event doesn't race the process death.
     void finalizeSupervisorExit({
       stdoutDrained,
       drainTimeoutMs: SHUTDOWN_GRACE_MS,
@@ -417,7 +412,7 @@ export async function runSupervisor(
     stdoutDrain.discard();
     return;
   }
-  // Codex #3 fix: if a signal/timeout requested shutdown while we were
+  // If a signal/timeout requested shutdown while we were
   // waiting for spawn-settled, don't write a misleading `spawned` event;
   // let the in-flight `killed` append complete and bail.
   if (shutdown.isShuttingDown()) {
@@ -496,9 +491,8 @@ export async function runSupervisor(
   }
 
   // ── 3. inbox watcher ──
-  // Start BEFORE adapter.handshake() so messages arriving during the
-  // handshake window are captured. The adapter's `isReady()` is checked
-  // inside runInboxWatcher; codex blocks there until thread/start lands.
+  // Start after the worker process is up; the adapter's `isReady()` is
+  // checked inside runInboxWatcher before each stdin write.
   const abort = new AbortController();
   process.on("exit", () => abort.abort());
   void runInboxWatcher({
@@ -511,37 +505,6 @@ export async function runSupervisor(
     inboxPolicy: config.inboxPolicy ?? DEFAULT_INBOX_POLICY,
     turnTracker,
   });
-
-  // ── adapter handshake (no initial user prompt) ──
-  if (adapter.handshake) {
-    try {
-      await adapter.handshake({ child, ctx: adapterCtx, view });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      log.write(`[supervisor] adapter handshake failed: ${msg}\n`);
-      // Codex #4 fix: emit an `error` event with the handshake message
-      // BEFORE requesting shutdown — otherwise the channel only sees a
-      // `killed{reason:"crash"}` with no detail on what went wrong.
-      void (async () => {
-        try {
-          await appendEvent(
-            channelName,
-            {
-              kind: "error",
-              by: `supervisor:${workerName}`,
-              message: `handshake failed: ${msg}`,
-              provider: config.provider,
-              detail: { source: "handshake" },
-            },
-            project,
-          );
-        } catch {
-          // ignore
-        }
-        await shutdown.request("SIGTERM", "crash");
-      })();
-    }
-  }
 }
 
 async function cleanup(channelName: string, workerName: string): Promise<void> {

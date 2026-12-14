@@ -6,7 +6,7 @@
 
 ## Overview
 
-This project is a **TypeScript monorepo** using ES modules. It publishes a CLI package (`@mindfoldhq/trellis`) and a reusable core package (`@mindfoldhq/trellis-core`). The source code also follows a **dogfooding architecture** - Trellis uses its own configuration files (`.cursor/`, `.claude/`, `.trellis/`) as templates for new projects.
+This project is a **TypeScript monorepo** using ES modules. It publishes a CLI package (`@mindfoldhq/trellis`) and a reusable core package (`@mindfoldhq/trellis-core`). The source code also follows a **dogfooding architecture** - Trellis uses its own configuration files (`.claude/`, `.trellis/`) as checks against the shipped templates.
 
 ---
 
@@ -41,87 +41,88 @@ packages/
     └── package.json
 ```
 
-### Dogfooding Directories (Project Root)
+### Templates and the repo's own install (Project Root)
 
-These directories are copied to `dist/` during build and used as templates:
+Shipped templates live under `packages/cli/src/templates/` and are copied to
+`dist/templates/` by `packages/cli/scripts/copy-templates.js`. The project-root
+`.claude/` and `.trellis/` directories are **this repo's own Trellis install**,
+not a template source:
 
 ```
-.cursor/                 # Cursor configuration (dogfooded)
-├── commands/            # Slash commands for Cursor
-│   ├── start.md
-│   ├── finish-work.md
-│   └── ...
-
-.claude/                 # Claude Code configuration (dogfooded)
+.claude/                 # This repo's live Claude Code install
 ├── commands/            # Slash commands
-├── agents/              # Multi-agent pipeline agents
+├── agents/              # Sub-agent definitions
 ├── hooks/               # Context injection hooks
+├── skills/              # Auto-triggered and bundled skills
 └── settings.json        # Hook configuration
 
-.trellis/                # Trellis workflow (partially dogfooded)
-├── scripts/             # Python scripts (dogfooded)
-│   ├── common/          # Shared utilities (paths.py, developer.py, cli_adapter.py, etc.)
-│   ├── hooks/           # Lifecycle hook scripts (project-specific, NOT dogfooded)
-│   └── *.py             # Main scripts (task.py, get_context.py, etc.)
+.trellis/                # This repo's live workflow state
+├── scripts/             # Python scripts — byte-identical to templates/trellis/scripts/
+│   ├── common/          # Shared utilities (paths.py, developer.py, active_task.py, …)
+│   ├── hooks/           # Lifecycle hook scripts (project-specific)
+│   └── *.py             # Entry scripts (task.py, get_context.py, …)
 ├── workspace/           # Developer progress tracking
-│   └── index.md         # Index template (dogfooded)
-├── spec/                # Project guidelines (NOT dogfooded)
+├── spec/                # Project guidelines
 │   ├── cli/             # CLI package specs (backend/, unit-test/)
-│   ├── docs-site/       # Docs package specs (docs/)
+│   ├── core/            # Core package specs
 │   └── guides/          # Thinking guides
-├── workflow.md          # Workflow documentation (dogfooded)
-└── .gitignore           # Git ignore rules (dogfooded)
+├── workflow.md          # Workflow documentation
+└── .gitignore           # Git ignore rules
 ```
+
+`copy-templates.js` does not read either directory. The two relationships that
+do exist are:
+
+1. **Script parity.** `.trellis/scripts/**` and
+   `packages/cli/src/templates/trellis/scripts/**` must contain the same `.py`
+   files with identical bytes; `regression.test.ts` fails the build otherwise.
+   See `script-conventions.md` → "Two script trees, one content".
+2. **Live reinstall.** `node packages/cli/bin/trellis.js update` regenerates this
+   repo's `.claude/` from the templates, so a template change reaches the local
+   install by running update rather than by hand-copying files. `--migrate`
+   additionally applies any pending rename/delete entries.
 
 ---
 
 ## Dogfooding Architecture
 
-### What is Dogfooded
-
-Files that are copied directly from Trellis project to user projects:
+### Template sources
 
 | Source | Destination | Description |
 |--------|-------------|-------------|
-| `.cursor/` | `.cursor/` | Entire directory copied |
-| `.claude/` | `.claude/` | Entire directory copied |
-| `.trellis/scripts/` | `.trellis/scripts/` | All scripts copied |
-| `.trellis/workflow.md` | `.trellis/workflow.md` | Direct copy |
-| `.trellis/.gitignore` | `.trellis/.gitignore` | Direct copy |
-| `.trellis/workspace/index.md` | `.trellis/workspace/index.md` | Direct copy |
-
-### What is NOT Dogfooded
-
-Files that use generic templates (in `src/templates/`):
-
-| Template Source | Destination | Reason |
-|----------------|-------------|--------|
-| `src/templates/markdown/spec/**/*.md.txt` | `.trellis/spec/**/*.md` | User fills with project-specific content |
+| `src/templates/trellis/scripts/` | `.trellis/scripts/` | Python workflow scripts |
+| `src/templates/trellis/` | `.trellis/` | `workflow.md`, `config.yaml`, `.gitignore`, `.gitattributes` |
+| `src/templates/claude/` | `.claude/` | Agent definitions, `settings.json`, opt-in statusline |
+| `src/templates/shared-hooks/` | `.claude/hooks/` | SessionStart / UserPromptSubmit / PreToolUse hook scripts |
+| `src/templates/common/` | `.claude/commands/`, `.claude/skills/` | Commands, workflow skills, bundled skills |
+| `src/templates/markdown/spec/**/*.md.txt` | `.trellis/spec/**/*.md` | Project-specific spec stubs the user fills in |
 | `src/templates/markdown/agents.md` | `AGENTS.md` | Project root file |
 
-### Build Process
+### What is not a template source
+
+`.trellis/spec/`, `.trellis/tasks/`, `.trellis/workspace/`, and
+`.trellis/.developer` are user data. They exist in this repo because Trellis
+uses Trellis, but no command reads them as templates, and no build step copies
+them into `dist/`.
+
+### Build process
 
 ```bash
-# scripts/copy-templates.js copies dogfooding sources to dist/
 pnpm build
+```
 
-# Result:
-dist/
-├── .cursor/           # From project root .cursor/
-├── .claude/           # From project root .claude/
-├── .trellis/          # From project root .trellis/ (filtered)
-│   ├── scripts/       # All scripts (no multi_agent/)
-│   ├── workspace/
-│   │   └── index.md   # Only index.md, no developer subdirs
-│   ├── workflow.md
-│   └── .gitignore
-└── templates/         # From src/templates/ (no .ts files)
-    ├── common/        # Shared command + skill templates
-    ├── shared-hooks/  # Platform-independent hook scripts
-    ├── claude/        # Claude-specific templates
-    ├── {platform}/    # Other platform templates
-    └── markdown/
-        └── spec/      # Generic spec templates
+`packages/cli/scripts/copy-templates.js` copies `src/templates/` to
+`dist/templates/` (skipping `.ts`, `.pyc`, `.pyo`, `__pycache__`, `.DS_Store`)
+and `src/migrations/manifests/` to `dist/migrations/manifests/`. The resulting
+`dist/templates/` tree is:
+
+```
+dist/templates/
+├── common/        # Commands, workflow skills, bundled skills
+├── shared-hooks/  # Hook scripts
+├── claude/        # Claude-specific templates
+├── trellis/       # Workflow scripts, config, workflow.md
+└── markdown/      # Agent and spec templates
 ```
 
 ---
@@ -147,48 +148,60 @@ Shared logic belongs in `packages/core/src/` when it is useful outside terminal 
 
 A configurator exports **one** function: `collect<Platform>Templates()`,
 returning `Map<relPath, content>` — the single description of what that
-platform installs. `configure` is derived from it in the registry.
+platform installs. `configure` writes that map and then, only when a residual
+exists, does work a path→content pair cannot express.
 
 ```typescript
-// configurators/cursor.ts
-export function collectCursorTemplates(): Map<string, string> {
-  const files = collectBothTemplates(
-    AI_TOOLS.cursor.templateContext,
-    (n) => `.cursor/commands/trellis-${n}.md`,
-    ".cursor/skills",
-  );
-  for (const agent of getAllAgents()) {
-    files.set(`.cursor/agents/${agent.name}.md`, agent.content);
+// configurators/claude.ts
+export function collectClaudeTemplates(): Map<string, string> {
+  const ctx = AI_TOOLS["claude-code"].templateContext;
+  const files = walkClaudeTemplateDir();          // agents + settings.json
+
+  for (const cmd of resolveCommands(ctx)) {
+    files.set(`.claude/commands/trellis/${cmd.name}.md`, cmd.content);
   }
-  for (const [k, v] of collectSharedHooks(".cursor/hooks", "cursor")) {
+  for (const [filePath, content] of collectSkillTemplates(
+    ".claude/skills",
+    resolveSkills(ctx),
+    resolveBundledSkills(ctx),
+  )) {
+    files.set(filePath, content);
+  }
+  for (const [k, v] of collectSharedHooks(".claude/hooks", "claude")) {
     files.set(k, v);
   }
-  files.set(".cursor/hooks.json", resolvePlaceholders(getHooksConfig()));
   return files;
 }
 
 // configurators/index.ts
-cursor: fromTemplates(collectCursorTemplates),
+"claude-code": {
+  configure: configureClaude,
+  collectTemplates: collectClaudeTemplates,
+},
 ```
 
-Full contract — map key/value rules, the three platforms that also need a
-`configure`, and the parity oracle — in `configurator-shared.md` →
-"Template maps".
+Claude is one of the configurators that spells out `configure` as well: the
+opt-in `--with-statusline` flag adds a file the map cannot carry. Full contract
+— map key/value rules, the residual boundary, and the parity oracle — in
+`configurator-shared.md` → "Template maps".
 
-### Template Extraction
+### Template extraction
 
-`extract.ts` provides utilities for reading dogfooded files:
+`extract.ts` resolves template paths and reads the `.trellis/` templates:
 
 ```typescript
-// Get path to .trellis/ (works in dev and production)
-getTrellisSourcePath(): string
-
-// Read file from .trellis/
+getTrellisTemplatePath(): string          // dist/templates/trellis
+getTrellisSourcePath(): string            // deprecated alias
+getClaudeTemplatePath(): string           // dist/templates/claude
 readTrellisFile(relativePath: string): string
-
-// Copy directory from .trellis/ with executable scripts
-copyTrellisDir(srcRelativePath: string, destPath: string, options?: { executable?: boolean }): void
+readScript(relativePath: string): string
+copyTrellisDir(srcRelativePath, destPath, options?: { executable?: boolean }): Promise<void>
 ```
+
+`copyTrellisDir("scripts", ...)` is how `createWorkflowStructure()` installs
+`.trellis/scripts/`: it walks the directory, applies
+`replacePythonCommandLiterals()` to each file's content, and marks `.py` / `.sh`
+files executable.
 
 ---
 
@@ -199,7 +212,7 @@ copyTrellisDir(srcRelativePath: string, destPath: string, options?: { executable
 | Convention | Example | Usage |
 |------------|---------|-------|
 | `kebab-case` | `file-writer.ts` | All TypeScript files |
-| `kebab-case` | `multi-agent/` | All directories |
+| `kebab-case` | `managed-removal.ts` | All directories and module files |
 | `*.ts` | `init.ts` | TypeScript source files |
 | `*.md.txt` | `index.md.txt` | Template files for markdown |
 
@@ -404,19 +417,19 @@ Packages that received a remote template download (tracked via `remoteSpecPackag
 
 ### DO
 
-- Dogfood from project's own config files when possible
 - Describe a platform's file set exactly once, in its `collect<Platform>Templates()`
 - Keep generic templates in `src/templates/markdown/`
 - Use `.md.txt` or `.yaml.txt` for template files
-- Update dogfooding sources (`.cursor/`, `.claude/`, `.trellis/scripts/`) when making changes
+- Keep `.trellis/scripts/**` byte-identical to `src/templates/trellis/scripts/**`
+- Reinstall this repo's own `.claude/` with `update --migrate` after changing templates
 - Always use `python3` explicitly when documenting script invocation (Windows compatibility)
 
 ### DON'T
 
 - Don't hardcode file lists - copy entire directories instead
-- Don't duplicate content between templates and dogfooding sources
+- Don't duplicate content between a template and its generated copy
 - Don't put project-specific content in generic templates
-- Don't use dogfooding for spec/ (users fill these in)
+- Don't write real project specs into `src/templates/markdown/spec/` (users fill those in)
 
 ---
 

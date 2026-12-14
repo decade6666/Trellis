@@ -15,7 +15,6 @@ import {
   commonTaskQueue,
   commonTaskUtils,
   commonActiveTask,
-  commonCliAdapter,
   getDeveloperScript,
   initDeveloperScript,
   taskScript,
@@ -44,7 +43,6 @@ describe("trellis template constants", () => {
     commonTaskQueue,
     commonTaskUtils,
     commonActiveTask,
-    commonCliAdapter,
     getDeveloperScript,
     initDeveloperScript,
     taskScript,
@@ -240,21 +238,6 @@ describe("trellis template constants", () => {
     );
     expect(hookAutoBlock).toContain("codex-sub-agent");
     expect(hookAutoBlock).toContain("SubagentStart");
-  });
-
-  it("[codex-native-subagents] template mode helpers default to auto and fail invalid values closed to inline", () => {
-    const scripts = getAllScripts();
-    const config = scripts.get("common/config.py") ?? "";
-    const workflowPhase = scripts.get("common/workflow_phase.py") ?? "";
-    const taskStore = scripts.get("common/task_store.py") ?? "";
-
-    expect(config).toContain('DEFAULT_CODEX_DISPATCH_MODE = "auto"');
-    expect(config).toContain('if mode == "sub-agent":');
-    expect(config).toContain('return "auto"');
-    expect(config).toContain("using inline");
-    expect(workflowPhase).toContain('mode = "auto"');
-    expect(workflowPhase).toContain('return "codex-sub-agent" if mode == "auto" else "codex-inline"');
-    expect(taskStore).toContain('get_codex_dispatch_mode(repo_root) == "auto"');
   });
 
   it("[issue-237] workflow.md in_progress breadcrumb self-exempts implement/check sub-agents", () => {

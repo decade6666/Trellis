@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { pruneOrphanManifestKeys } from "../../src/utils/manifest-prune.js";
+import { getAllMigrations } from "../../src/migrations/index.js";
 import {
   isCwdHomedir,
   homedirBypassEnabled,
@@ -36,7 +37,11 @@ describe("pruneOrphanManifestKeys", () => {
     };
     saveHashes(tmpDir, hashes);
 
-    const { pruned, hashes: kept } = pruneOrphanManifestKeys(tmpDir, [], hashes);
+    const { pruned, hashes: kept } = pruneOrphanManifestKeys(
+      tmpDir,
+      [],
+      hashes,
+    );
 
     expect(pruned).toEqual([]);
     expect(kept).toEqual(hashes);
@@ -113,6 +118,48 @@ describe("pruneOrphanManifestKeys", () => {
 
     expect(pruned).toEqual(["AGENTS.md"]);
     expect(kept).not.toHaveProperty("AGENTS.md");
+  });
+
+  it("keeps every path named by a migration manifest after the platform registry shrank", () => {
+    // 0.6.18-lean.1 retires every non-Claude platform. `getConfiguredPlatforms`
+    // can now only ever return `claude-code`, so the prune's "what trellis
+    // writes" union no longer contains `.codex/…`, `.agents/…`, etc. The
+    // manifest's `from` paths must still survive, otherwise update could never
+    // classify the retirement: `isTemplateModified` would fall back to "no
+    // hash → modified", every retirement item would look user-edited, and
+    // `keepIfModified` would keep every single file.
+    const retirementPaths = getAllMigrations()
+      .filter((m) => m.from.startsWith(".codex/"))
+      .map((m) => m.from);
+    expect(retirementPaths.length).toBeGreaterThan(0);
+
+    const hashes: Record<string, string> = {};
+    for (const relativePath of retirementPaths) {
+      hashes[relativePath] = "recorded-hash";
+    }
+    saveHashes(tmpDir, hashes);
+
+    const { pruned, hashes: kept } = pruneOrphanManifestKeys(
+      tmpDir,
+      ["claude-code"],
+      hashes,
+    );
+
+    expect(pruned).toEqual([]);
+    for (const relativePath of retirementPaths) {
+      expect(kept[relativePath]).toBe("recorded-hash");
+    }
+  });
+
+  it("still prunes a retired-platform file that no manifest names", () => {
+    const hashes = {
+      ".codex/sessions/2026/user.jsonl": "user-data-hash",
+    };
+    saveHashes(tmpDir, hashes);
+
+    const { pruned } = pruneOrphanManifestKeys(tmpDir, ["claude-code"], hashes);
+
+    expect(pruned).toEqual([".codex/sessions/2026/user.jsonl"]);
   });
 
   it("persists pruned manifest to disk by default", () => {

@@ -159,6 +159,28 @@ export function removeHash(cwd: string, relativePath: string): void {
 }
 
 /**
+ * Remove several hash entries in one read/write pass.
+ *
+ * Used after a retirement migration decides to keep user-modified files in
+ * place: the recorded template hash is gone, so the manifest no longer claims
+ * ownership of the path and a later `trellis uninstall` will not delete it.
+ */
+export function removeHashes(
+  cwd: string,
+  relativePaths: readonly string[],
+): void {
+  if (relativePaths.length === 0) return;
+  const hashes = loadHashes(cwd);
+  const drop = new Set(relativePaths.map((p) => toPosix(p)));
+  const kept = Object.fromEntries(
+    Object.entries(hashes).filter(([key]) => !drop.has(key)),
+  );
+  if (Object.keys(kept).length !== Object.keys(hashes).length) {
+    saveHashes(cwd, kept);
+  }
+}
+
+/**
  * Rename hash entry (used after file rename)
  */
 export function renameHash(

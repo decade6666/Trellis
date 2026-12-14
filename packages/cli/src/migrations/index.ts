@@ -66,6 +66,22 @@ function loadManifests(): Record<string, MigrationManifest> {
 }
 
 /**
+ * Apply the manifest-level `keepIfModified` default to an item.
+ *
+ * The property is added only when true so historical items keep the exact
+ * shape tests compare them against.
+ */
+function withManifestDefaults(
+  item: MigrationItem,
+  manifest: MigrationManifest,
+): MigrationItem {
+  if (item.keepIfModified === undefined && manifest.keepIfModified) {
+    return { ...item, keepIfModified: true };
+  }
+  return item;
+}
+
+/**
  * Get all migrations needed to upgrade from one version to another
  *
  * @param fromVersion - Current installed version
@@ -93,7 +109,11 @@ export function getMigrationsForVersion(
   for (const version of applicableVersions) {
     const manifest = manifests[version];
     if (manifest) {
-      allMigrations.push(...manifest.migrations);
+      allMigrations.push(
+        ...manifest.migrations.map((item) =>
+          withManifestDefaults(item, manifest),
+        ),
+      );
     }
   }
 
@@ -142,7 +162,11 @@ export function getAllMigrations(): MigrationItem[] {
   const manifests = loadManifests();
   const allMigrations: MigrationItem[] = [];
   for (const manifest of Object.values(manifests)) {
-    allMigrations.push(...manifest.migrations);
+    allMigrations.push(
+      ...manifest.migrations.map((item) =>
+        withManifestDefaults(item, manifest),
+      ),
+    );
   }
   return allMigrations;
 }

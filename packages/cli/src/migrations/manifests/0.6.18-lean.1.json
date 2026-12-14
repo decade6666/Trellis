@@ -1,0 +1,4512 @@
+{
+  "version": "0.6.18-lean.1",
+  "description": "Claude Code only: retire every non-Claude platform integration",
+  "breaking": true,
+  "recommendMigrate": true,
+  "keepIfModified": true,
+  "changelog": "**Breaking:** Trellis is Claude Code only. All other platform integrations and the shared `.agents/skills/` root were removed. `trellis update --migrate` deletes the retired files Trellis installed and left unmodified; edited files are kept and listed. `trellis upgrade` no longer contacts npm; it prints how to rebuild and install the fork.",
+  "migrationGuide": "# 0.6.17 → 0.6.18-lean.1: Trellis is now Claude Code only\n\nThis build of Trellis is a personal fork that supports **Claude Code only**.\nEvery other platform integration (Cursor, Codex, Gemini CLI, OpenCode, Copilot,\nQoder, CodeBuddy, Droid, Kiro, Kilo, Trae, Grok, Kimi Code, ZCode, Pi, Snow,\nAntigravity, Devin, Reasonix, OMP, and the shared `.agents/skills/` root) has\nbeen removed from the CLI, the Python runtime, the templates and the docs.\n\n## What happens to the files those platforms left in your project\n\nAll of them are listed as `delete` actions in this release. `trellis update`\nonly removes a file when its content still matches the template Trellis\ninstalled. Anything you edited, and any file Trellis never wrote, is **kept**:\nit is printed at the end of the run, and its tracking entry is dropped so a\nlater `trellis uninstall` cannot delete it either.\n\n## What you need to do\n\n1. Review the list of files the update prints. Unmodified retirement files are\n   removed automatically; edited ones are listed under \"kept\".\n2. Run `trellis update --migrate`. Without `--migrate` the update stops and\n   changes nothing, because this is a breaking release.\n3. Delete by hand any retired file you still want to remove but that Trellis\n   kept because you had edited it.\n\nA full snapshot of the retired directories is written to\n`.trellis/.backup-<timestamp>/` before anything is deleted, so every removed\nfile can be restored from there.\n",
+  "aiInstructions": "- This is a Claude-only fork. Do not re-add platform directories (`.cursor/`,\n  `.codex/`, `.gemini/`, `.opencode/`, `.agents/`, `.github/copilot/`, …) or\n  suggest initialising them; `trellis init` only writes `.claude/`.\n- Confirm the user ran `trellis update --migrate`. A plain `trellis update`\n  exits non-zero on purpose until they do.\n- Files the run lists as \"kept\" were modified locally or never installed by\n  Trellis. Leave them alone unless the user asks; do not delete a \"kept\" file\n  on your own.\n- If the user wants a retired file back, restore it from the\n  `.trellis/.backup-<timestamp>/` snapshot rather than recreating it by hand.\n- `.trellis/workflow.md`, the Python scripts and `.claude/` are still managed by\n  `trellis update`; run it again after manual cleanup so their hashes match.\n",
+  "migrations": [
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/workflows/continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/workflows/finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agent/workflows/start.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-continue/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-finish-work/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-start/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".agents/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/commands/trellis/continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/commands/trellis/finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/hooks/inject-shell-session-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/hooks/inject-subagent-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/settings.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codebuddy/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/agents/trellis-check.toml",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/agents/trellis-implement.toml",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/agents/trellis-research.toml",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/config.toml",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/hooks.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/hooks/inject-subagent-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".codex/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/commands/trellis-continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/commands/trellis-finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/hooks.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/hooks/inject-shell-session-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/hooks/inject-subagent-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".cursor/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/workflows/trellis-continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/workflows/trellis-finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".devin/workflows/trellis-start.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/DSH.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-continue/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-finish-work/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".dsh/skills/trellis-start/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/commands/trellis/continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/commands/trellis/finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/droids/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/droids/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/droids/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/hooks/inject-shell-session-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/hooks/inject-subagent-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/settings.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".factory/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/commands/trellis/continue.toml",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/commands/trellis/finish-work.toml",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/hooks/inject-shell-session-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".gemini/settings.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/agents/trellis-check.agent.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/agents/trellis-implement.agent.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/agents/trellis-research.agent.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/copilot-instructions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/copilot/hooks.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/copilot/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/copilot/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/hooks/trellis.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/prompts/continue.prompt.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/prompts/finish-work.prompt.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".github/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/commands/trellis-continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/commands/trellis-finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/commands/trellis-start.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".grok/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/workflows/continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/workflows/finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kilocode/workflows/start.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-continue/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-finish-work/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-implement/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-research/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kimi-code/skills/trellis-start/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/agents/trellis-check.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/agents/trellis-implement.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/agents/trellis-research.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/agents/trellis.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/hooks/inject-subagent-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/hooks/trellis-workflow-state.kiro.hook",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-continue/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-finish-work/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".kiro/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/commands/trellis-continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/commands/trellis-finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/extensions/trellis/index.ts",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".omp/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/commands/trellis/continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/commands/trellis/finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/commands/trellis/start.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/lib/context-visibility.js",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/lib/session-utils.js",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/lib/trellis-context.js",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/package.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/plugins/inject-subagent-context.js",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/plugins/inject-workflow-state.js",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/plugins/session-start.js",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".opencode/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/extensions/trellis/index.ts",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/prompts/trellis-continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/prompts/trellis-finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/prompts/trellis-start.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".pi/settings.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/commands/trellis-continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/commands/trellis-finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/hooks/inject-shell-session-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/settings.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".qoder/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-continue/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-finish-work/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-implement/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-start/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".reasonix/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/SNOW.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/commands/trellis-continue.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/commands/trellis-finish-work.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/hooks/beforeSubAgentStart.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/hooks/onSessionStart.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/hooks/onUserMessage.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/hooks/write-trellis-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-continue/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-finish-work/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".snow/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/commands/trellis-continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/commands/trellis-finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/hooks.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/hooks/inject-shell-session-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trae/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/agents/trellis-check.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/agents/trellis-implement.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/agents/trellis-research.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/commands/trellis/continue.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/commands/trellis/finish-work.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/config.json",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/hooks/inject-shell-session-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/hooks/inject-subagent-context.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/hooks/inject-workflow-state.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/hooks/session-start.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-before-dev/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-brainstorm/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-break-loop/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/command-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/forum.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/progress-debugging.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/workers.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-channel/references/workflows.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-check/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/add-project-local-conventions.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-context-loading.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-hooks.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-skills-or-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-spec-structure.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-task-lifecycle.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/change-workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/customize-local/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/bundled-skills.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/context-injection.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/generated-files.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/multi-agent-channel.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/spec-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/task-system.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/workflow.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/local-architecture/workspace-memory.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/agents.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/hooks-and-settings.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/overview.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/platform-map.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-meta/references/platform-files/skills-and-commands.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-session-insight/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-session-insight/references/cli-quick-reference.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-session-insight/references/triggering-patterns.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/references/mcp-setup.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/references/repository-analysis.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/references/spec-task-planning.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-spec-bootstrap/references/spec-writing.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".zcode/skills/trellis-update-spec/SKILL.md",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    },
+    {
+      "type": "delete",
+      "from": ".trellis/scripts/common/cli_adapter.py",
+      "description": "Retired non-Claude platform file (Claude-only fork)"
+    }
+  ]
+}

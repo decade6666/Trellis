@@ -1,105 +1,90 @@
-import { describe, expect, it, vi } from "vitest";
+/**
+ * `trellis upgrade` in the Claude-only fork.
+ *
+ * The fork must never resolve `@mindfoldhq/trellis` from the public npm
+ * registry: a successful `npm i -g @mindfoldhq/trellis` would replace this
+ * build with upstream and silently reintroduce every retired platform. These
+ * tests pin that behavior: no child process, no registry request, and the
+ * printed instructions describe rebuilding from source.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const childProcess = vi.hoisted(() => ({
+  spawnSync: vi.fn(),
+  execSync: vi.fn(),
+  exec: vi.fn(),
+}));
+
+vi.mock("node:child_process", () => childProcess);
+
 import {
-  buildUpgradeCommand,
-  resolveUpgradeTag,
+  FORK_UPGRADE_STEPS,
+  formatUpgradeInstructions,
   upgrade,
 } from "../../src/commands/upgrade.js";
 
-describe("upgrade command", () => {
-  it("defaults stable versions to latest", () => {
-    expect(resolveUpgradeTag("0.5.12")).toBe("latest");
+describe("upgrade command (Claude-only fork)", () => {
+  let logSpy: ReturnType<typeof vi.spyOn>;
+  let fetchSpy: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    childProcess.spawnSync.mockClear();
+    childProcess.execSync.mockClear();
   });
 
-  it("defaults beta versions to beta", () => {
-    expect(resolveUpgradeTag("0.6.0-beta.8")).toBe("beta");
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  it("defaults rc versions to rc", () => {
-    expect(resolveUpgradeTag("0.5.0-rc.7")).toBe("rc");
+  function output(): string {
+    return logSpy.mock.calls
+      .flat()
+      .map((part) => String(part))
+      .join("\n");
+  }
+
+  it("prints the rebuild-and-install steps instead of an npm install", async () => {
+    await upgrade({});
+
+    const text = output();
+    expect(text).toContain("npm i -g ./mindfoldhq-trellis-core-*.tgz");
+    expect(text).toContain("pnpm build");
+    expect(text).toContain("pnpm pack");
+    // Pointing at the npm package would install upstream, not this fork.
+    expect(text).not.toMatch(/npm i(nstall)? -g @mindfoldhq\/trellis@/);
   });
 
-  it("honors an explicit tag or version", () => {
-    expect(resolveUpgradeTag("0.6.0-beta.8", "latest")).toBe("latest");
-    expect(resolveUpgradeTag("0.6.0-beta.8", "0.6.0-beta.9")).toBe(
-      "0.6.0-beta.9",
-    );
+  it("never spawns a child process", async () => {
+    await upgrade({});
+    await upgrade({ dryRun: true });
+
+    expect(childProcess.spawnSync).not.toHaveBeenCalled();
+    expect(childProcess.execSync).not.toHaveBeenCalled();
   });
 
-  it("rejects shell-shaped tags", () => {
-    expect(() => resolveUpgradeTag("0.5.12", "latest && rm -rf /")).toThrow(
-      /Invalid npm tag\/version/,
-    );
+  it("never requests the npm registry", async () => {
+    await upgrade({});
+    await upgrade({ dryRun: true });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("builds POSIX npm global install command without shell", () => {
-    expect(
-      buildUpgradeCommand({ tag: "beta" }, "0.5.12", "darwin"),
-    ).toMatchObject({
-      command: "npm",
-      args: ["install", "-g", "@mindfoldhq/trellis@beta"],
-      spawnOptions: { stdio: "inherit", shell: false },
-      displayCommand: "npm install -g @mindfoldhq/trellis@beta",
-      target: "@mindfoldhq/trellis@beta",
-      tag: "beta",
-      binaryCheckCommand: "which trellis",
-    });
+  it("dry run says nothing was changed", async () => {
+    await upgrade({ dryRun: true });
+    expect(output()).toContain("no changes made");
   });
 
-  it("builds Windows command through cmd.exe", () => {
-    expect(
-      buildUpgradeCommand({ tag: "beta" }, "0.5.12", "win32"),
-    ).toMatchObject({
-      command: "cmd.exe",
-      args: ["/d", "/s", "/c", "npm install -g @mindfoldhq/trellis@beta"],
-      spawnOptions: { stdio: "inherit", shell: false },
-      displayCommand: "npm install -g @mindfoldhq/trellis@beta",
-      target: "@mindfoldhq/trellis@beta",
-      tag: "beta",
-      binaryCheckCommand: "where trellis",
-    });
-  });
-
-  it("dry-run does not execute npm", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const runner = vi.fn();
-
-    await upgrade({ dryRun: true, tag: "latest" }, runner);
-
-    expect(runner).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining("Run: npm install -g @mindfoldhq/trellis@latest"),
-    );
-
-    log.mockRestore();
-  });
-
-  it("executes npm install for real upgrades", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const runner = vi.fn(() => ({ status: 0, signal: null }));
-
-    await upgrade({ tag: "latest" }, runner);
-
-    expect(runner).toHaveBeenCalledWith(
-      "npm",
-      ["install", "-g", "@mindfoldhq/trellis@latest"],
-      { stdio: "inherit", shell: false },
-    );
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining("trellis --version"),
-    );
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("which trellis"));
-
-    log.mockRestore();
-  });
-
-  it("fails when npm exits non-zero", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const runner = vi.fn(() => ({ status: 1, signal: null }));
-
-    await expect(upgrade({ tag: "latest" }, runner)).rejects.toThrow(
-      /npm install failed with exit code 1\.[\s\S]*Troubleshooting:[\s\S]*Manual command: npm install -g @mindfoldhq\/trellis@latest[\s\S]*npm config get prefix[\s\S]*which trellis/,
-    );
-
-    log.mockRestore();
+  it("instructions name both packages", () => {
+    const text = formatUpgradeInstructions();
+    expect(text).toContain("Claude Code-only fork");
+    expect(text).toContain("trellis --version");
+    for (const step of FORK_UPGRADE_STEPS) {
+      expect(text).toContain(step);
+    }
   });
 });

@@ -131,7 +131,29 @@ src/migrations/
 | `auto` | 文件未被用户修改 / rename-dir 目标不存在且源目录有 manifest 记录（trellis 建的）/ rename-dir 目标存在且只含未修改模板文件 | 自动迁移 |
 | `confirm` | 文件已被用户修改 | 默认询问，`-f` 强制，`-s` 跳过 |
 | `conflict` | 新旧路径都存在且新路径含用户修改内容 | 跳过并提示手动解决 |
+| `kept` | `delete` 项带 `keepIfModified`，且文件被修改或从未被 hash 记录 | 永不删除、永不询问（`-f` / `-s` 都不改变），运行时列出，并删除其 hash key |
 | `skip` | 旧路径不存在 / 路径受保护 / rename-dir 目标不存在且源目录无 manifest 记录（疑似用户自建同名目录，即使 `--force` 也不执行） | 无需操作 |
+
+## `keepIfModified`（退役迁移的"改过就不删"）
+
+`delete` 项可带 `keepIfModified: true`；manifest 顶层也可以写一次，加载时（`getMigrationsForVersion` / `getAllMigrations`）为该 manifest 的每一项补上，省去逐条重复。
+
+语义：
+
+- 文件内容仍匹配记录的模板 hash → `auto`，照常删除。
+- 文件被修改过，或该路径从未出现在 `.template-hashes.json`（用户自己放进去的同名文件）→ `kept`。它不会被删除，也不会弹询问 —— `-f`（force）和 `-s`（skip-all）都不改变这个结果。
+- 运行时对 `kept` 的每一项调用 `removeHashes()`，把它的 hash key 从 `.template-hashes.json` 里去掉，`trellis uninstall` 因此不会再删掉用户文件。`--dry-run` 不写盘。
+- `kept` 与 `auto`/`confirm`/`conflict` 一样计入 breaking-gate 的待迁移数量：即使全部文件都被改过，普通 `update` 仍然退出 1 并要求 `--migrate`，否则版本号会前进而退役永远不会发生。
+
+为什么需要它：退役清单里的路径多为用户可编辑的配置文件（如 `.codex/config.toml`、`.claude/settings.json`）。常规 `delete` 的默认行为是"询问后备份再删"，而退役迁移的语义是"Trellis 装的才删，用户改过的绝不删"。
+
+## 退役清单的 hash 保留
+
+`utils/manifest-prune.ts` 的 `buildKnownKeys` 会把**所有** manifest（不只是待迁移区间内的）的 `from` / `to` 加进保留集合。平台注册表收缩后，`.codex/…` 这类路径不再由任何 configurator 声明；如果 prune 把它们当作 orphan 清掉，`classifyMigrations` 会因为"没有 hash → 视为已修改"把每个退役项都判成 `kept`，退役就永远不生效。回归测试见 `test/utils/manifest-prune.test.ts`（"keeps every path named by a migration manifest after the platform registry shrank"）。
+
+`0.6.18-lean.1.json` 是 Claude-only fork 的退役 manifest：900 条 `delete`（全部是文件路径，没有尾随 `/`），顶层 `breaking: true` + `recommendMigrate: true` + `keepIfModified: true` + `migrationGuide`。`test/commands/update-retirement-manifest.test.ts` 固定这些形状；`test/commands/update-retirement.test.ts` 用真实 0.6.17 快照跑完整流程（普通 update 退出 1；`--migrate` 与 `--migrate -f` 删除未改动文件、保留并列出改过的文件、保留外来文件、先备份退役目录）。
+
+`RETIRED_PLATFORM_DIRS`（`utils/managed-paths.ts`）列出退役的顶层目录（含 `.github/copilot` 等嵌套根，但**从不包含 `.github` 本身**）。它让 `cleanupEmptyDirs` 能进入退役目录清理空壳，也让 `trellis update` 的 `BACKUP_DIRS` 在删除前先快照这些目录。
 
 ## `configSectionsAdded`（追加式 config.yaml 节）
 

@@ -76,7 +76,7 @@ describe("ablation-store", () => {
   function stage(): LoadedAblationTransaction {
     return stageAblationTransaction({
       projectRoot: projectDir,
-      configuredPlatforms: ["codex"],
+      configuredPlatforms: ["claude-code"],
       manifest: { "managed.txt": "abc" },
       entries: entries(),
     });
@@ -178,7 +178,7 @@ describe("ablation-store", () => {
     expect(() =>
       stageAblationTransaction({
         projectRoot: projectDir,
-        configuredPlatforms: ["codex"],
+        configuredPlatforms: ["claude-code"],
         manifest: { "managed.txt": "abc" },
         entries: invalidEntries,
       }),

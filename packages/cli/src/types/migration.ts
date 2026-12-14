@@ -26,6 +26,20 @@ export interface MigrationItem {
   reason?: string;
   /** Known template hashes for safe-file-delete (only delete if content matches) */
   allowed_hashes?: string[];
+  /**
+   * Opt out of the delete-confirmation flow for `delete` actions.
+   *
+   * A `delete` item carrying this flag is only removed when its content still
+   * matches the recorded template hash. A modified or unhashed file goes to the
+   * `kept` bucket instead: it is never deleted (not even under `-f` / `-s`, and
+   * never prompted), it is listed at the end of the run, and its manifest key is
+   * dropped so a later `trellis uninstall` cannot remove it either.
+   *
+   * Use it for retirement migrations where the path may be user-owned (e.g. a
+   * platform config file the user edited) and the consequence of a wrong
+   * deletion is losing local work.
+   */
+  keepIfModified?: boolean;
 }
 
 /**
@@ -42,7 +56,7 @@ export interface ConfigSectionAdded {
   /**
    * Substring whose presence in the user file means this section already
    * exists. Pick something stable (e.g. the new top-level YAML key like
-   * `codex:`).
+   * `relay:`).
    */
   sentinel: string;
   /**
@@ -69,6 +83,12 @@ export interface MigrationManifest {
   breaking?: boolean;
   /** Whether users should run --migrate (recommended for breaking changes) */
   recommendMigrate?: boolean;
+  /**
+   * Default `keepIfModified` for every item in this manifest. Retirement
+   * manifests set it once instead of repeating the flag on hundreds of
+   * entries. An item's own value wins when present.
+   */
+  keepIfModified?: boolean;
   /** Detailed migration guide for AI-assisted fixes (markdown format) */
   migrationGuide?: string;
   /** Instructions for AI assistants on how to help with migration */
@@ -88,6 +108,7 @@ export type MigrationClassification =
   | "auto" // Unmodified by user, can auto-migrate
   | "confirm" // Modified by user, needs confirmation
   | "conflict" // Both old and new files exist
+  | "kept" // keepIfModified item whose file the user modified — never touched
   | "skip"; // Old file doesn't exist, nothing to do
 
 /**
@@ -107,6 +128,11 @@ export interface ClassifiedMigrations {
   confirm: MigrationItem[];
   /** Conflict - both old and new exist */
   conflict: MigrationItem[];
+  /**
+   * keepIfModified items whose file was modified or never hash-tracked.
+   * Listed and kept in place, whatever the flags are.
+   */
+  kept: MigrationItem[];
   /** Skip - old file doesn't exist */
   skip: MigrationItem[];
 }
@@ -123,6 +149,8 @@ export interface MigrationResult {
   skipped: number;
   /** Number of conflicts encountered */
   conflicts: number;
+  /** Paths kept in place because the user modified them (keepIfModified) */
+  kept: string[];
 }
 
 /**

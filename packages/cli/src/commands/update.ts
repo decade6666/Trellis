@@ -6,7 +6,7 @@ import inquirer from "inquirer";
 
 import { DIR_NAMES, FILE_NAMES, PATHS } from "../constants/paths.js";
 import type { AITool } from "../types/ai-tools.js";
-import { VERSION, PACKAGE_NAME } from "../constants/version.js";
+import { VERSION } from "../constants/version.js";
 import {
   getMigrationsForVersion,
   getAllMigrations,
@@ -27,6 +27,7 @@ import {
   updateHashes,
   isTemplateModified,
   removeHash,
+  removeHashes,
   renameHash,
   computeHash,
   shouldExcludeFromHash,
@@ -46,12 +47,6 @@ import {
   workflowMdTemplate,
 } from "../templates/trellis/index.js";
 import { agentsMdContent } from "../templates/markdown/index.js";
-import {
-  COPILOT_INSTRUCTIONS_BLOCK_END,
-  COPILOT_INSTRUCTIONS_BLOCK_START,
-  COPILOT_INSTRUCTIONS_PATH,
-  getCopilotInstructions,
-} from "../templates/copilot/index.js";
 
 import {
   ALL_MANAGED_DIRS,
@@ -59,8 +54,6 @@ import {
   collectPlatformTemplates,
 } from "../configurators/index.js";
 import { replacePythonCommandLiterals } from "../configurators/shared.js";
-import { preserveCodexAgentModelKeys } from "../configurators/codex.js";
-import { printZcodeSetupHint } from "../configurators/zcode.js";
 import { ensureGitattributes } from "../configurators/workflow.js";
 import { pruneOrphanManifestKeys } from "../utils/manifest-prune.js";
 import {
@@ -75,12 +68,14 @@ import {
 import { loadSpecRegistryConfig } from "../utils/registry-config.js";
 import {
   cleanupEmptyDirs,
+  RETIRED_PLATFORM_DIRS,
   TRELLIS_BLOCK_END,
   TRELLIS_BLOCK_START,
 } from "../utils/managed-paths.js";
 
 export {
   cleanupEmptyDirs,
+  RETIRED_PLATFORM_DIRS,
   TRELLIS_BLOCK_END,
   TRELLIS_BLOCK_START,
 } from "../utils/managed-paths.js";
@@ -245,16 +240,6 @@ function buildAgentsMdTemplate(cwd: string): string {
   );
 }
 
-function buildCopilotInstructionsTemplate(cwd: string): string {
-  return buildManagedBlockTemplate(
-    cwd,
-    COPILOT_INSTRUCTIONS_PATH,
-    getCopilotInstructions(),
-    COPILOT_INSTRUCTIONS_BLOCK_START,
-    COPILOT_INSTRUCTIONS_BLOCK_END,
-  );
-}
-
 function isKnownUntrackedTemplate(
   relativePath: string,
   existingContent: string,
@@ -269,35 +254,6 @@ function isKnownUntrackedTemplate(
   }
 
   return LEGACY_UNTRACKED_AGENTS_MD_BLOCK_HASHES.has(computeHash(managedBlock));
-}
-
-function isSafeUntrackedCopilotInstructionsMerge(
-  relativePath: string,
-  existingContent: string,
-  newContent: string,
-): boolean {
-  if (relativePath !== COPILOT_INSTRUCTIONS_PATH) {
-    return false;
-  }
-
-  if (
-    getManagedBlock(
-      existingContent,
-      COPILOT_INSTRUCTIONS_BLOCK_START,
-      COPILOT_INSTRUCTIONS_BLOCK_END,
-    )
-  ) {
-    return false;
-  }
-
-  return (
-    mergeManagedBlockContent(
-      existingContent,
-      getCopilotInstructions(),
-      COPILOT_INSTRUCTIONS_BLOCK_START,
-      COPILOT_INSTRUCTIONS_BLOCK_END,
-    ) === newContent
-  );
 }
 
 /**
@@ -654,54 +610,6 @@ export function applyConfigSectionsAdded(
  * Collect all template files that should be managed by update
  * Only collects templates for platforms that are already configured (have directories)
  */
-/**
- * Detect if legacy Codex upgrade is needed.
- *
- * Old Trellis versions used `.agents/skills/` as codex's configDir.
- * New versions use `.codex/` for Codex-specific config and `.agents/skills/`
- * as a shared layer.
- *
- * Detection: Trellis-tracked hashes contain `.agents/skills/` entries
- * but `.codex/` does not exist. This avoids misclassifying repos that
- * have `.agents/skills/` from other tools (Kimi CLI, Amp, etc.).
- *
- * Returns true if upgrade is needed. Does NOT perform the upgrade —
- * caller should run configurePlatform("codex") after backup/confirm.
- */
-function needsCodexUpgrade(cwd: string): boolean {
-  if (fs.existsSync(path.join(cwd, ".codex"))) {
-    return false;
-  }
-
-  // Legacy Codex marker: old Codex installs tracked command-as-skill files
-  // under `.agents/skills/` before `.codex/` existed as a separate config dir.
-  // A current or future non-Codex platform may own those paths too, so do not
-  // trigger the Codex backfill when a configured non-Codex platform declares
-  // the marker paths in its templates.
-  const hashes = loadHashes(cwd);
-  const legacyMarkers = [
-    ".agents/skills/trellis-continue/SKILL.md",
-    ".agents/skills/trellis-finish-work/SKILL.md",
-  ];
-  const hasLegacyMarker = legacyMarkers.some(
-    (key) => hashes[key] !== undefined,
-  );
-  if (!hasLegacyMarker) {
-    return false;
-  }
-
-  for (const platformId of getConfiguredPlatforms(cwd)) {
-    if (platformId === "codex") {
-      continue;
-    }
-    const platformFiles = collectPlatformTemplates(platformId);
-    if (platformFiles && legacyMarkers.some((key) => platformFiles.has(key))) {
-      return false;
-    }
-  }
-
-  return true;
-}
 
 function preserveExistingClaudeStatusLine(
   cwd: string,
@@ -912,22 +820,7 @@ async function collectTemplateFiles(
       for (const [filePath, content] of platformFiles) {
         files.set(filePath, content);
       }
-      if (platformId === "copilot") {
-        files.set(
-          COPILOT_INSTRUCTIONS_PATH,
-          buildCopilotInstructionsTemplate(cwd),
-        );
-      }
     }
-  }
-
-  // Users configure sub-agent models by editing `model` /
-  // `model_reasoning_effort` directly on the generated agent tomls. Preserve
-  // those two keys from the on-disk files into the freshly rendered desired
-  // content so a project whose only local edit is these keys is not flagged
-  // as a modified-file conflict by the hash comparison below.
-  if (platforms.has("codex")) {
-    preserveCodexAgentModelKeys(cwd, files);
   }
 
   preserveExistingClaudeStatusLine(cwd, files);
@@ -1018,13 +911,7 @@ function analyzeChanges(
         if (
           (storedHash && storedHash === currentHash) ||
           (!storedHash &&
-            isKnownUntrackedTemplate(relativePath, existingContent)) ||
-          (!storedHash &&
-            isSafeUntrackedCopilotInstructionsMerge(
-              relativePath,
-              existingContent,
-              newContent,
-            ))
+            isKnownUntrackedTemplate(relativePath, existingContent))
         ) {
           // Either the tracked hash matches, or this is a known pristine template
           // from before the path was hash-tracked. Safe to auto-update.
@@ -1254,9 +1141,14 @@ function backupFile(
 }
 
 /**
- * Directories to backup as complete snapshot (derived from platform registry)
+ * Directories to backup as complete snapshot.
+ *
+ * `RETIRED_PLATFORM_DIRS` is included so a retirement migration can still be
+ * undone: the files it deletes are already snapshotted by the time
+ * `executeMigrations` runs. `.github` itself is never listed — only its
+ * Trellis-owned subdirectories.
  */
-const BACKUP_DIRS = ALL_MANAGED_DIRS;
+const BACKUP_DIRS = [...ALL_MANAGED_DIRS, ...RETIRED_PLATFORM_DIRS];
 
 /** Root-level managed files to include in update backups. */
 const BACKUP_FILES = [FILE_NAMES.AGENTS] as const;
@@ -1365,24 +1257,6 @@ function getInstalledVersion(cwd: string): string {
     return fs.readFileSync(versionPath, "utf-8").trim();
   }
   return "unknown";
-}
-
-/**
- * Fetch latest version from npm registry
- */
-async function getLatestNpmVersion(): Promise<string | null> {
-  try {
-    const response = await fetch(
-      `https://registry.npmjs.org/${PACKAGE_NAME}/latest`,
-    );
-    if (!response.ok) {
-      return null;
-    }
-    const data = (await response.json()) as { version?: string };
-    return data.version ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -1567,6 +1441,7 @@ export function classifyMigrations(
     auto: [],
     confirm: [],
     conflict: [],
+    kept: [],
     skip: [],
   };
 
@@ -1647,8 +1522,14 @@ export function classifyMigrations(
       }
     } else if (item.type === "delete") {
       if (isTemplateModified(cwd, item.from, hashes)) {
-        // User has modified - needs confirmation before delete
-        result.confirm.push(item);
+        // User has modified (or we never hashed it). The flag makes this
+        // final: "kept" is never deleted, never prompted, and ignores both
+        // -f and -s. Without the flag, the existing confirmation flow runs.
+        if (item.keepIfModified) {
+          result.kept.push(item);
+        } else {
+          result.confirm.push(item);
+        }
       } else {
         // Unmodified - safe to auto-delete
         result.auto.push(item);
@@ -1667,6 +1548,7 @@ function printMigrationSummary(classified: ClassifiedMigrations): void {
     classified.auto.length +
     classified.confirm.length +
     classified.conflict.length +
+    classified.kept.length +
     classified.skip.length;
 
   if (total === 0) {
@@ -1714,6 +1596,18 @@ function printMigrationSummary(classified: ClassifiedMigrations): void {
         "    → Resolve manually: merge or delete one, then re-run update",
       ),
     );
+    console.log("");
+  }
+
+  if (classified.kept.length > 0) {
+    console.log(
+      chalk.yellow(
+        "  ⚠ Kept (modified by you — retirement will not delete these):",
+      ),
+    );
+    for (const item of classified.kept) {
+      console.log(chalk.yellow(`    = ${item.from}`));
+    }
     console.log("");
   }
 
@@ -1850,7 +1744,15 @@ export async function executeMigrations(
     deleted: 0,
     skipped: 0,
     conflicts: classified.conflict.length,
+    kept: classified.kept.map((item) => item.from),
   };
+
+  // Files the user modified (or that were never hash-tracked) must survive this
+  // retirement. Drop their manifest keys here, not at classification time, so a
+  // `--dry-run` leaves the manifest untouched. With the key gone, the file is
+  // no longer "Trellis-owned byte content" and a later `trellis uninstall`
+  // cannot delete it.
+  removeHashes(cwd, result.kept);
 
   // Sort migrations for safe execution order
   const sortedAuto = sortMigrationsForExecution(classified.auto);
@@ -2039,6 +1941,9 @@ function printMigrationResult(result: MigrationResult): void {
   if (result.deleted > 0) {
     parts.push(`${result.deleted} deleted`);
   }
+  if (result.kept.length > 0) {
+    parts.push(`${result.kept.length} kept`);
+  }
   if (result.skipped > 0) {
     parts.push(`${result.skipped} skipped`);
   }
@@ -2050,6 +1955,25 @@ function printMigrationResult(result: MigrationResult): void {
 
   if (parts.length > 0) {
     console.log(chalk.cyan(`Migration complete: ${parts.join(", ")}`));
+  }
+
+  // List the kept paths at the very end of the migration report so the user
+  // sees exactly which local edits survived the retirement.
+  if (result.kept.length > 0) {
+    console.log(
+      chalk.yellow(
+        "\nThese files were modified or never installed by Trellis and were kept:",
+      ),
+    );
+    for (const keptPath of result.kept) {
+      console.log(chalk.yellow(`  = ${keptPath}`));
+    }
+    console.log(
+      chalk.gray(
+        "  They are no longer tracked, so a later `trellis uninstall` will not delete them.",
+      ),
+    );
+    console.log("");
   }
 }
 
@@ -2106,39 +2030,22 @@ export async function update(options: UpdateOptions): Promise<void> {
   console.log(chalk.cyan("\nTrellis Update"));
   console.log(chalk.cyan("══════════════\n"));
 
-  // Set up proxy before any network calls (npm version check)
+  // Proxy support for the optional registry-backed spec download. The npm
+  // version check that used to live here is gone; registry spec templates
+  // still fetch over the network, so setupProxy stays.
   setupProxy();
 
   // Get versions
   const projectVersion = getInstalledVersion(cwd);
   const cliVersion = VERSION;
-  const latestNpmVersion = await getLatestNpmVersion();
 
   // Version comparison
   const cliVsProject = compareVersions(cliVersion, projectVersion);
-  const cliVsNpm = latestNpmVersion
-    ? compareVersions(cliVersion, latestNpmVersion)
-    : 0;
 
   // Display versions with context
   console.log(`Project version: ${chalk.white(projectVersion)}`);
   console.log(`CLI version:     ${chalk.white(cliVersion)}`);
-  if (latestNpmVersion) {
-    console.log(`Latest on npm:   ${chalk.white(latestNpmVersion)}`);
-  } else {
-    console.log(chalk.gray("Latest on npm:   (unable to fetch)"));
-  }
   console.log("");
-
-  // Check if CLI is outdated compared to npm
-  if (cliVsNpm < 0 && latestNpmVersion) {
-    console.log(
-      chalk.yellow(
-        `⚠️  Your CLI (${cliVersion}) is behind npm (${latestNpmVersion}).`,
-      ),
-    );
-    console.log(chalk.yellow(`   Run: trellis upgrade\n`));
-  }
 
   // Check for downgrade situation
   if (cliVsProject < 0) {
@@ -2151,7 +2058,9 @@ export async function update(options: UpdateOptions): Promise<void> {
 
     if (!options.allowDowngrade) {
       console.log(chalk.gray("Solutions:"));
-      console.log(chalk.gray(`  1. Update your CLI: trellis upgrade`));
+      console.log(
+        chalk.gray(`  1. Install a newer CLI build (see trellis upgrade)`),
+      );
       console.log(
         chalk.gray(`  2. Force downgrade: trellis update --allow-downgrade\n`),
       );
@@ -2169,7 +2078,6 @@ export async function update(options: UpdateOptions): Promise<void> {
 
   // Load template hashes for modification detection
   let hashes = loadHashes(cwd);
-  const zcodeConfigured = getConfiguredPlatforms(cwd).has("zcode");
   const isFirstHashTracking = Object.keys(hashes).length === 0;
 
   // Handle unknown version - skip regular migrations but safe-file-delete still runs
@@ -2186,28 +2094,11 @@ export async function update(options: UpdateOptions): Promise<void> {
     );
   }
 
-  // Detect legacy Codex (has .agents/skills/ tracked by Trellis but no .codex/)
-  // NOTE: this MUST happen before pruneOrphanManifestKeys below, since the
-  // detector reads the raw manifest looking for .agents/skills/ markers that
-  // the prune step would otherwise consider orphans (codex hasn't been added
-  // to configuredPlatforms yet at this point).
-  const codexUpgradeNeeded = needsCodexUpgrade(cwd);
-  if (codexUpgradeNeeded) {
-    console.log(
-      chalk.yellow(
-        "  Legacy Codex detected: .agents/skills/ tracked without .codex/ — will create .codex/ directory",
-      ),
-    );
-  }
-
   // Self-heal poisoned manifests: prune entries that no current platform
   // configurator owns. This silently removes user-owned paths that early
-  // buggy versions of `trellis init` over-hashed (e.g. .codex/sessions/*).
-  // Include codex in known-platforms when codexUpgradeNeeded so legacy Codex
-  // markers under .agents/skills/ survive into the upgrade flow.
+  // buggy versions of `trellis init` over-hashed.
   {
     const configuredPlatforms = new Set<AITool>(getConfiguredPlatforms(cwd));
-    if (codexUpgradeNeeded) configuredPlatforms.add("codex");
     const prune = pruneOrphanManifestKeys(
       cwd,
       [...configuredPlatforms],
@@ -2241,11 +2132,7 @@ export async function update(options: UpdateOptions): Promise<void> {
     })();
 
   // Collect templates (used for both migration classification and change analysis)
-  const templates = await collectTemplateFiles(
-    cwd,
-    codexUpgradeNeeded ? new Set<AITool>(["codex"]) : undefined,
-    breakingBypass,
-  );
+  const templates = await collectTemplateFiles(cwd, undefined, breakingBypass);
 
   // Load update.skip paths (used for both safe-file-delete and template collection)
   const skipPaths = loadUpdateSkipPaths(cwd);
@@ -2322,10 +2209,16 @@ export async function update(options: UpdateOptions): Promise<void> {
     // Why: without --migrate, those entries are skipped and update()'s later path silently
     // bumps the version stamp, leaving old paths orphaned next to new templates. Force
     // explicit opt-in so the user can't half-migrate by accident.
+    //
+    // `kept` counts too: a retirement whose every file was modified still has
+    // work to do under --migrate (drop the manifest keys so uninstall cannot
+    // delete the user's files). If we let a plain update through, the version
+    // stamp would advance and the retirement would never be considered again.
     const pendingMigrationCount =
       classifiedMigrations.auto.length +
       classifiedMigrations.confirm.length +
-      classifiedMigrations.conflict.length;
+      classifiedMigrations.conflict.length +
+      classifiedMigrations.kept.length;
 
     if (
       pendingMigrationCount > 0 &&
@@ -2428,7 +2321,8 @@ export async function update(options: UpdateOptions): Promise<void> {
     options.migrate &&
     classifiedMigrations &&
     (classifiedMigrations.auto.length > 0 ||
-      classifiedMigrations.confirm.length > 0);
+      classifiedMigrations.confirm.length > 0 ||
+      classifiedMigrations.kept.length > 0);
 
   if (
     changes.newFiles.length === 0 &&
@@ -2463,7 +2357,6 @@ export async function update(options: UpdateOptions): Promise<void> {
         );
       }
     }
-    if (zcodeConfigured) printZcodeSetupHint();
     return;
   }
 
@@ -2874,14 +2767,12 @@ export async function update(options: UpdateOptions): Promise<void> {
         console.log("");
         console.log(
           chalk.gray(
-            "Use AI to help: Ask Claude/Cursor to read the task and fix your custom files.",
+            "Use AI to help: Ask Claude to read the task and fix your custom files.",
           ),
         );
       }
     }
   }
-
-  if (zcodeConfigured) printZcodeSetupHint();
 
   // Display breaking change warnings at the very end (so they don't scroll off screen)
   if (cliVsProject > 0 && projectVersion !== "unknown") {

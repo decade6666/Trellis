@@ -4,14 +4,14 @@
  *
  * The single source of truth for "what trellis wrote" is
  * `.trellis/.template-hashes.json`. Files outside that manifest are never
- * touched (e.g. user-added hooks under `.cursor/hooks/`).
+ * touched (e.g. user-added hooks under `.claude/hooks/`).
  *
  * Manifest-listed files split into two groups:
  *   A. Opaque content files (`.py` / `.md` / `.ts` / etc.) — unlinked outright.
- *   B. Structured config files (settings.json / hooks.json / config.toml /
- *      package.json) — passed through a scrubber that strips just the trellis
- *      fields, leaving user-added neighbors intact. If the scrubber says the
- *      file is fully empty afterwards, we delete it.
+ *   B. Structured config files (`.claude/settings.json`, `AGENTS.md`) — passed
+ *      through a scrubber that strips just the trellis fields, leaving
+ *      user-added neighbors intact. If the scrubber says the file is fully
+ *      empty afterwards, we delete it.
  *
  * Whether the user has modified a manifest-listed file or not, it is removed
  * (per the PRD: "全删"). The `.trellis/` tree is removed unconditionally.
@@ -161,8 +161,8 @@ function dirtyUninstallBypassEnabled(): boolean {
  */
 export async function uninstall(options: UninstallOptions = {}): Promise<void> {
   // Refuse to run in $HOME — same reasoning as init. A manifest poisoned by
-  // a prior buggy init would otherwise unlink global platform runtime data
-  // (chat history, session JSONLs).
+  // a prior buggy init would otherwise unlink global runtime data (chat
+  // history, session JSONLs).
   if (isCwdHomedir() && !homedirBypassEnabled()) {
     console.error(chalk.red(homedirGuardMessage("uninstall")));
     process.exit(1);
@@ -196,8 +196,8 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
 
   // Self-heal poisoned manifests from buggy init versions: prune any manifest
   // entry that no current configurator owns. Runs BEFORE buildPlan so the
-  // user-owned paths (.codex/sessions/, .claude/projects/, pre-existing
-  // AGENTS.md, etc.) never reach the deletion list. See PRD R3.
+  // user-owned paths (.claude/projects/, pre-existing AGENTS.md, etc.) never
+  // reach the deletion list. See PRD R3.
   //
   // Dry-run: still compute the pruned hashes (so the plan reflects post-prune
   // reality) but pass `persist: false` so no disk write happens. The actual

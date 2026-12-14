@@ -1,12 +1,12 @@
 /**
- * Session orchestration: source fan-out, platform dispatch, sub-agent child
- * merging, session lookup, phase slicing, and the public `listMemSessions`,
- * `searchMemSessions`, and `extractMemDialogue` entry points.
+ * Session orchestration: source fan-out, platform dispatch, session lookup,
+ * phase slicing, and the public `listMemSessions`, `searchMemSessions`, and
+ * `extractMemDialogue` entry points.
  */
 
 import { MEM_PLATFORMS } from "./platforms.js";
 import { buildBrainstormWindows } from "./phase.js";
-import { relevanceScore, searchInDialogue } from "./search.js";
+import { relevanceScore } from "./search.js";
 import {
   MEM_SOURCE_KINDS,
   type DialogueTurn,
@@ -59,14 +59,11 @@ function inPlatformScope(f: MemFilter, kind: MemSourceKind): boolean {
 }
 
 /** Fan out to every in-scope platform, merge by recency, cap at `f.limit`. */
-export function listAll(
-  f: MemFilter,
-  warnings: MemWarning[] = [],
-): MemSessionInfo[] {
+export function listAll(f: MemFilter): MemSessionInfo[] {
   const all: MemSessionInfo[] = [];
   for (const kind of MEM_SOURCE_KINDS) {
     if (!inPlatformScope(f, kind)) continue;
-    all.push(...MEM_PLATFORMS[kind].list(f, warnings));
+    all.push(...MEM_PLATFORMS[kind].list(f));
   }
   all.sort((a, b) =>
     (b.updated ?? b.created ?? "").localeCompare(a.updated ?? a.created ?? ""),
@@ -74,93 +71,28 @@ export function listAll(
   return all.slice(0, f.limit);
 }
 
-function extractDialogue(
-  s: MemSessionInfo,
-  warnings: MemWarning[] = [],
-): DialogueTurn[] {
-  return MEM_PLATFORMS[s.platform].extract(s, warnings);
+function extractDialogue(s: MemSessionInfo): DialogueTurn[] {
+  return MEM_PLATFORMS[s.platform].extract(s);
 }
 
-function searchSession(
-  s: MemSessionInfo,
-  kw: string,
-  warnings: MemWarning[] = [],
-): SearchHit {
-  return MEM_PLATFORMS[s.platform].search(s, kw, warnings);
+function searchSession(s: MemSessionInfo, kw: string): SearchHit {
+  return MEM_PLATFORMS[s.platform].search(s, kw);
 }
 
-function collectTurnsAndEvents(
-  s: MemSessionInfo,
-  warnings: MemWarning[] = [],
-): { turns: DialogueTurn[]; events: TaskPyEvent[] } {
-  return MEM_PLATFORMS[s.platform].collect(s, warnings);
-}
-
-function prepareSqliteStores(
-  candidates: readonly MemSessionInfo[],
-  warnings: MemWarning[],
-): (() => void)[] {
-  const seen = new Set<MemSourceKind>();
-  const releases: (() => void)[] = [];
-  for (const s of candidates) {
-    if (seen.has(s.platform)) continue;
-    seen.add(s.platform);
-    const platform = MEM_PLATFORMS[s.platform];
-    if (!platform.prepare || !platform.release) continue;
-    platform.prepare(s.filePath, warnings);
-    releases.push(platform.release);
-  }
-  return releases;
-}
-
-/** Build a parent → descendants index (transitively flattened) for OpenCode
- * sub-agent chains. Other platforms have no native `parent_id`. */
-function buildChildIndex(
-  sessions: readonly MemSessionInfo[],
-): Map<string, MemSessionInfo[]> {
-  const directChildren = new Map<string, MemSessionInfo[]>();
-  for (const s of sessions) {
-    if (!s.parent_id) continue;
-    const list = directChildren.get(s.parent_id) ?? [];
-    list.push(s);
-    directChildren.set(s.parent_id, list);
-  }
-  const out = new Map<string, MemSessionInfo[]>();
-  for (const [pid] of directChildren) {
-    const stack = [...(directChildren.get(pid) ?? [])];
-    const flat: MemSessionInfo[] = [];
-    while (stack.length) {
-      const cur = stack.pop();
-      if (cur === undefined) break;
-      flat.push(cur);
-      for (const c of directChildren.get(cur.id) ?? []) stack.push(c);
-    }
-    out.set(pid, flat);
-  }
-  return out;
-}
-
-function searchSessionWithChildren(
-  s: MemSessionInfo,
-  kw: string,
-  childIndex: Map<string, MemSessionInfo[]>,
-  warnings: MemWarning[],
-): SearchHit {
-  const children = childIndex.get(s.id) ?? [];
-  if (children.length === 0) return searchSession(s, kw, warnings);
-  const merged: DialogueTurn[] = [...extractDialogue(s, warnings)];
-  for (const c of children) merged.push(...extractDialogue(c, warnings));
-  return searchInDialogue(merged, kw);
+function collectTurnsAndEvents(s: MemSessionInfo): {
+  turns: DialogueTurn[];
+  events: TaskPyEvent[];
+} {
+  return MEM_PLATFORMS[s.platform].collect(s);
 }
 
 /** Resolve a session by exact id or id prefix, scanning every project. */
 export function findSessionById(
   id: string,
   f: MemFilter,
-  warnings: MemWarning[] = [],
 ): MemSessionInfo | undefined {
   const wide: MemFilter = { ...f, cwd: undefined, limit: WIDE_LIMIT };
-  const all = listAll(wide, warnings);
+  const all = listAll(wide);
   return all.find((s) => s.id === id) ?? all.find((s) => s.id.startsWith(id));
 }
 
@@ -171,24 +103,14 @@ interface PhaseSlice {
   warnings: MemWarning[];
 }
 
-/** Slice cleaned dialogue by phase. Platforms with `phaseSupported: false`
- * (OpenCode) degrade to "all turns + warning". */
+/** Slice cleaned dialogue by phase. */
 function sliceMemPhase(
   s: MemSessionInfo,
   phase: MemPhase,
   warnings: MemWarning[] = [],
 ): PhaseSlice {
-  const platform = MEM_PLATFORMS[s.platform];
-  if (phase === "all" || !platform.phaseSupported) {
-    if (phase !== "all" && !platform.phaseSupported) {
-      warnings.push({
-        code: `${s.platform}-phase-unsupported`,
-        message:
-          `--phase ${phase} on platform=${s.platform} is not yet supported; ` +
-          `returning full dialogue.`,
-      });
-    }
-    const turns = extractDialogue(s, warnings);
+  if (phase === "all") {
+    const turns = extractDialogue(s);
     return {
       groups: [{ label: null, turns }],
       windows: [],
@@ -197,7 +119,7 @@ function sliceMemPhase(
     };
   }
 
-  const { turns, events } = collectTurnsAndEvents(s, warnings);
+  const { turns, events } = collectTurnsAndEvents(s);
   const windows = buildBrainstormWindows(events, turns.length);
 
   if (phase === "brainstorm") {
@@ -260,7 +182,7 @@ export function listMemSessions(
   options?: ListMemSessionsOptions,
 ): MemSessionInfo[] {
   const warnings: MemWarning[] = [];
-  const sessions = listAll(resolveFilter(options?.filter), warnings);
+  const sessions = listAll(resolveFilter(options?.filter));
   for (const warning of warnings) options?.onWarning?.(warning);
   return sessions;
 }
@@ -273,37 +195,19 @@ export function searchMemSessions(
 ): MemSearchResult {
   const f = resolveFilter(options.filter);
   const kw = options.keyword;
-  const includeChildren = options.includeChildren === true;
   const warnings: MemWarning[] = [];
 
-  const candidates = listAll({ ...f, limit: WIDE_LIMIT }, warnings);
-  const childIndex = includeChildren
-    ? buildChildIndex(candidates)
-    : new Map<string, MemSessionInfo[]>();
-  const candidateIds = new Set(candidates.map((s) => s.id));
-  const isAbsorbedChild = (s: MemSessionInfo): boolean =>
-    includeChildren &&
-    s.parent_id !== undefined &&
-    candidateIds.has(s.parent_id);
+  const candidates = listAll({ ...f, limit: WIDE_LIMIT });
 
   const matches: MemSearchMatch[] = [];
-  const releases = prepareSqliteStores(candidates, warnings);
-  try {
-    for (const s of candidates) {
-      if (isAbsorbedChild(s)) continue;
-      const hit = includeChildren
-        ? searchSessionWithChildren(s, kw, childIndex, warnings)
-        : searchSession(s, kw, warnings);
-      if (hit.count === 0) continue;
-      matches.push({
-        session: s,
-        hit,
-        score: relevanceScore(hit),
-        descendantsMerged: childIndex.get(s.id)?.length ?? 0,
-      });
-    }
-  } finally {
-    for (const release of releases) release();
+  for (const s of candidates) {
+    const hit = searchSession(s, kw);
+    if (hit.count === 0) continue;
+    matches.push({
+      session: s,
+      hit,
+      score: relevanceScore(hit),
+    });
   }
   matches.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
@@ -328,7 +232,7 @@ export function extractMemDialogue(
   const f = resolveFilter(options.filter);
   const phase: MemPhase = options.phase ?? "all";
   const warnings: MemWarning[] = [];
-  const s = findSessionById(options.sessionId, f, warnings);
+  const s = findSessionById(options.sessionId, f);
   if (!s) throw new MemSessionNotFoundError(options.sessionId, warnings);
 
   const slice = sliceMemPhase(s, phase, warnings);
@@ -354,5 +258,5 @@ export function extractMemDialogue(
   };
 }
 
-// Re-exports needed by sibling orchestration modules.
-export { extractDialogue, buildChildIndex };
+// Re-export needed by the context orchestrator.
+export { extractDialogue };

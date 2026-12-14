@@ -8,9 +8,9 @@ platform-specific blocks.
 
 Platform marker syntax in workflow.md:
 
-    [Claude Code, Cursor, ...]
+    [Claude Code]
     agent-capable content
-    [/Claude Code, Cursor, ...]
+    [/Claude Code]
 
 Provides:
     get_phase_index   - Extract the Phase Index section (no --step)
@@ -132,7 +132,7 @@ def get_step(step_id: str) -> str:
 
 
 def _platform_matches(platform: str, block_names: list[str]) -> bool:
-    """Case-insensitive fuzzy match: accept 'cursor', 'Cursor', 'claude-code', 'Claude Code'."""
+    """Case-insensitive fuzzy match: accept 'claude-code' or 'Claude Code'."""
     needle = platform.lower().replace("-", "").replace("_", "").replace(" ", "")
     for name in block_names:
         hay = name.lower().replace("-", "").replace("_", "").replace(" ", "")
@@ -142,59 +142,25 @@ def _platform_matches(platform: str, block_names: list[str]) -> bool:
 
 
 _PLATFORM_MARKER_LABELS: dict[str, str] = {
-    # workflow.md marker blocks label platforms with their product names, but
-    # every caller passes the stable id instead (`--platform {{CLI_FLAG}}` in
-    # the start / continue commands). `_platform_matches` only strips
-    # punctuation, so an id that is not its label-minus-spaces never matches and
+    # workflow.md marker blocks label the platform with its product name, but
+    # callers pass the stable id instead (`--platform {{CLI_FLAG}}` in the
+    # start / continue commands). `_platform_matches` only strips punctuation,
+    # so an id that is not its label-minus-spaces never matches and
     # `filter_platform` drops the block WITHOUT error — the section just comes
-    # back empty. Four platforms shipped that way before this table existed.
-    #
-    # Add an entry whenever a platform's id is not its marker label with the
-    # separators removed. `test/registry-invariants.test.ts` asserts every
-    # registry id keeps a non-empty routing section, so a missing entry fails
-    # there rather than silently blanking that platform's routing.
+    # back empty. Keep the Claude entry for that reason.
     "claude": "Claude Code",
-    "kimi": "Kimi Code",
-    "omp": "Oh My Pi",
-    "dsh": "DeepSeek Harness",
 }
 
 
 def resolve_effective_platform(platform: str, config: dict) -> str:
-    """Map ``codex`` to a dispatch-mode-namespaced virtual platform name.
+    """Resolve a platform id to the marker label workflow.md uses.
 
-    When ``--platform codex`` is passed, return ``"codex-sub-agent"`` by
-    default or ``"codex-inline"`` when explicitly configured in
-    ``.trellis/config.yaml``. ``sub-agent`` remains an alias for ``auto``.
-    ``filter_platform`` then surfaces blocks whose marker lists include the
-    namespaced name (e.g. ``[codex-sub-agent, ...]`` or ``[codex-inline, Kilo,
-    Antigravity, Devin]``).
-
-    Native Codex context injection supports the ``auto`` default. Invalid
-    explicit values fall back to ``inline`` safely; this renderer deliberately
-    does not warn because it can run in normal CLI output flows.
-
-    Platforms whose marker label differs from their id resolve through
-    ``_PLATFORM_MARKER_LABELS``. Everything else is returned unchanged.
+    The ``config`` argument is accepted for signature compatibility with older
+    call sites; no platform-specific dispatch mode is read from it anymore.
     """
     label = _PLATFORM_MARKER_LABELS.get(platform.strip().lower())
     if label:
         return label
-    if platform == "codex":
-        mode = "auto"
-        codex_cfg = config.get("codex") if isinstance(config, dict) else None
-        if codex_cfg is not None:
-            if not isinstance(codex_cfg, dict):
-                mode = "inline"
-            else:
-                cfg_mode = str(codex_cfg.get("dispatch_mode", mode)).strip().lower()
-                if cfg_mode == "inline":
-                    mode = "inline"
-                elif cfg_mode in ("auto", "sub-agent"):
-                    mode = "auto"
-                else:
-                    mode = "inline"
-        return "codex-sub-agent" if mode == "auto" else "codex-inline"
     return platform
 
 

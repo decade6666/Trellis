@@ -2,7 +2,7 @@
  * Integration tests for the init + uninstall data-loss fix
  * (.trellis/tasks/05-13-uninstall-overdelete-manifest-leak).
  *
- * Reproduces GitHub Issue #221 (.codex/sessions/ deletion) and PR #271 review
+ * Reproduces GitHub Issue #221 (session-dir deletion) and PR #271 review
  * comment (pre-existing AGENTS.md deletion). Verifies:
  *   - init's manifest only contains paths trellis actually wrote
  *   - uninstall does not touch user-owned files under platform-managed dirs
@@ -64,12 +64,12 @@ describe("init + uninstall: manifest accuracy + homedir guard", () => {
 
   // ----- R1: manifest accuracy after init -----
 
-  it("#R1.1 init does not hash pre-existing .codex/sessions/ user data (issue #221)", async () => {
-    // Repro from the issue body. User has codex chat history before they ever
-    // ran trellis.
+  it("#R1.1 init does not hash pre-existing .claude/ user data outside templates", async () => {
+    // Repro from the issue body, adapted to Claude: the user has session
+    // history under a managed dir before they ever ran trellis.
     const userSession = path.join(
       tmpDir,
-      ".codex",
+      ".claude",
       "sessions",
       "2026",
       "x.jsonl",
@@ -77,15 +77,15 @@ describe("init + uninstall: manifest accuracy + homedir guard", () => {
     fs.mkdirSync(path.dirname(userSession), { recursive: true });
     fs.writeFileSync(userSession, "user-chat-data\n");
 
-    await init({ yes: true, codex: true, force: true });
+    await init({ yes: true, claude: true, force: true });
 
     const hashes = loadHashes(tmpDir);
-    expect(hashes).not.toHaveProperty(".codex/sessions/2026/x.jsonl");
-    // Sanity: trellis's own codex files ARE tracked.
-    const trackedCodex = Object.keys(hashes).filter((k) =>
-      k.startsWith(".codex/"),
+    expect(hashes).not.toHaveProperty(".claude/sessions/2026/x.jsonl");
+    // Sanity: trellis's own Claude files ARE tracked.
+    const trackedClaude = Object.keys(hashes).filter((k) =>
+      k.startsWith(".claude/"),
     );
-    expect(trackedCodex.length).toBeGreaterThan(0);
+    expect(trackedClaude.length).toBeGreaterThan(0);
   });
 
   it("#R1.2 init does not hash pre-existing .claude/projects/ chat history", async () => {
@@ -132,10 +132,10 @@ describe("init + uninstall: manifest accuracy + homedir guard", () => {
 
   // ----- R1 → uninstall outcome: user data survives -----
 
-  it("#R1.4 init → uninstall preserves user data under .codex/sessions/", async () => {
+  it("#R1.4 init → uninstall preserves user data under .claude/sessions/", async () => {
     const userSession = path.join(
       tmpDir,
-      ".codex",
+      ".claude",
       "sessions",
       "2026",
       "x.jsonl",
@@ -143,7 +143,7 @@ describe("init + uninstall: manifest accuracy + homedir guard", () => {
     fs.mkdirSync(path.dirname(userSession), { recursive: true });
     fs.writeFileSync(userSession, "user-chat-data\n");
 
-    await init({ yes: true, codex: true, force: true });
+    await init({ yes: true, claude: true, force: true });
     await uninstall({ yes: true });
 
     // The user's session JSONL survives.
@@ -212,21 +212,21 @@ describe("init + uninstall: manifest accuracy + homedir guard", () => {
     // Then poison the manifest by hand: add an entry for a user-owned file
     // that no platform configurator owns. This simulates the state created
     // by a buggy pre-fix init version.
-    const userFile = path.join(tmpDir, ".codex", "sessions", "user.jsonl");
+    const userFile = path.join(tmpDir, ".claude", "sessions", "user.jsonl");
     fs.mkdirSync(path.dirname(userFile), { recursive: true });
     fs.writeFileSync(userFile, "user data\n");
 
     const hashes = loadHashes(tmpDir);
-    hashes[".codex/sessions/user.jsonl"] = "fake-hash";
+    hashes[".claude/sessions/user.jsonl"] = "fake-hash";
     saveHashes(tmpDir, hashes);
 
-    expect(loadHashes(tmpDir)).toHaveProperty(".codex/sessions/user.jsonl");
+    expect(loadHashes(tmpDir)).toHaveProperty(".claude/sessions/user.jsonl");
 
     await update({});
 
     // The orphan entry is silently pruned; user file is untouched.
     expect(loadHashes(tmpDir)).not.toHaveProperty(
-      ".codex/sessions/user.jsonl",
+      ".claude/sessions/user.jsonl",
     );
     expect(fs.existsSync(userFile)).toBe(true);
   });

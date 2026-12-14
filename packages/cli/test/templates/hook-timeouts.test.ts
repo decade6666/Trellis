@@ -3,9 +3,7 @@
  *
  * Windows Python cold start + session-start.py + nested subprocess calls
  * routinely exceed 10s, causing silent SessionStart drops. The defaults were
- * bumped from 10/5 seconds to 30/15 seconds across all hook-based platforms
- * (gemini uses milliseconds: 30000/15000). This test iterates the platform
- * config list dynamically so future drift surfaces immediately.
+ * bumped from 10/5 seconds to 30/15 seconds.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -22,16 +20,12 @@ const TEMPLATES_ROOT = join(
 );
 
 /**
- * Per-platform hook config descriptor.
+ * Hook config descriptor.
  *
- * - `sessionStartEvent`: null when the platform has no SessionStart hook
- *   (codex). Used to look up entries in `parsed.hooks[event]`.
- * - `userPromptEvent`: event key for the inject-workflow-state hook (varies:
- *   `UserPromptSubmit`, `BeforeAgent`, `userPromptSubmitted`,
- *   `beforeSubmitPrompt`).
- * - `sessionStartTimeoutField` / `userPromptTimeoutField`: usually "timeout";
- *   copilot uses `timeoutSec` for its userPromptSubmitted event only.
- * - `unit`: "ms" for gemini; "s" for everything else.
+ * - `sessionStartEvent`: event key for the session-start hook.
+ * - `userPromptEvent`: event key for the inject-workflow-state hook.
+ * - `sessionStartTimeoutField` / `userPromptTimeoutField`: timeout field name.
+ * - `unit`: "s" for Claude Code.
  *
  * Add new hook-based platforms here when introduced.
  */
@@ -46,89 +40,12 @@ const PLATFORM_HOOK_CONFIGS = [
     userPromptTimeoutField: "timeout",
     unit: "s",
   },
-  {
-    platform: "codebuddy",
-    path: "codebuddy/settings.json",
-    schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
-    unit: "s",
-  },
-  {
-    platform: "droid",
-    path: "droid/settings.json",
-    schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
-    unit: "s",
-  },
-  {
-    platform: "qoder",
-    path: "qoder/settings.json",
-    schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
-    unit: "s",
-  },
-  {
-    platform: "gemini",
-    path: "gemini/settings.json",
-    schema: "nested",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "BeforeAgent",
-    userPromptTimeoutField: "timeout",
-    unit: "ms",
-  },
-  {
-    // Copilot is unique: SessionStart uses `timeout` (seconds), while
-    // userPromptSubmitted uses `timeoutSec`. Both still in seconds.
-    platform: "copilot",
-    path: "copilot/hooks.json",
-    schema: "flat",
-    sessionStartEvent: "SessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "userPromptSubmitted",
-    userPromptTimeoutField: "timeoutSec",
-    unit: "s",
-  },
-  {
-    // Cursor's beforeSubmitPrompt schema accepts only `{continue, user_message}`
-    // — it cannot inject context. The per-turn workflow-state hook is therefore
-    // not wired for Cursor; only sessionStart carries Trellis context.
-    platform: "cursor",
-    path: "cursor/hooks.json",
-    schema: "flat",
-    sessionStartEvent: "sessionStart",
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: null,
-    userPromptTimeoutField: "timeout",
-    unit: "s",
-  },
-  {
-    platform: "codex",
-    path: "codex/hooks.json",
-    schema: "nested",
-    // Codex has no SessionStart hook — only UserPromptSubmit.
-    sessionStartEvent: null,
-    sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
-    unit: "s",
-  },
 ] as const;
 
 /**
  * Extract every leaf hook descriptor (with `timeout`/`timeoutSec`) under an
- * event entry. Handles both the "nested" schema (Claude-style:
- * `[{matcher, hooks: [...]}]`) and the "flat" schema (Cursor/Copilot-style:
- * `[{command, timeout}]`).
+ * event entry. Handles the "nested" schema (Claude-style:
+ * `[{matcher, hooks: [...]}]`).
  */
 function extractHookEntries(
   events: unknown,

@@ -11,6 +11,9 @@ activation surface and later restore the exact pre-ablation state. The first
 public scope is full-only: capability selection and release baselines are not
 supported.
 
+The activation surface today is `.claude/` plus `.trellis/` and `AGENTS.md`.
+`TRELLIS_HOOKS=0` below refers to the hook scripts ablate removes.
+
 ## Command contract
 
 ```text
@@ -46,13 +49,14 @@ This differs from:
 The v2 `.trellis/.template-hashes.json` manifest remains authoritative. Before
 planning, the command calls `getConfiguredPlatforms()` unchanged and prunes
 orphan manifest keys in memory. The one structured-file registry in
-`utils/managed-removal.ts` is shared with uninstall and dispatches the existing
-scrubbers for mixed JSON, TOML, and Markdown files.
+`utils/managed-removal.ts` is shared with uninstall and dispatches the two
+scrubbers — `.claude/settings.json` (JSON) and `AGENTS.md` (managed markdown
+block).
 
 Full ablation removes/scrubs:
 
-1. every current manifest-owned platform file;
-2. only Trellis fields/blocks in registered mixed files;
+1. every current manifest-owned file under the managed `.claude/` tree;
+2. only Trellis fields/blocks in the two registered mixed files;
 3. the visible `.trellis/` path, including tasks/specs/workspace state;
 4. managed directories proven empty after planned deletions.
 

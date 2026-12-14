@@ -3,17 +3,12 @@ import {
   SHARED_HOOKS_BY_PLATFORM,
   getSharedHookScripts,
   getSharedHookScriptsForPlatform,
-  type SharedHookName,
   type SharedHookPlatform,
 } from "../../src/templates/shared-hooks/index.js";
-import {
-  collectPlatformTemplates,
-  resolveCliFlag,
-} from "../../src/configurators/index.js";
+import { collectPlatformTemplates } from "../../src/configurators/index.js";
 
 const ALL_HOOK_FILES = [
   "session-start.py",
-  "inject-shell-session-context.py",
   "inject-workflow-state.py",
   "inject-subagent-context.py",
 ] as const;
@@ -21,11 +16,20 @@ const ALL_HOOK_FILES = [
 const EMPTY_EXCEPT_PASS_RE = /except[^\n]*:\n\s*pass\s*$/m;
 
 describe("shared-hooks capability table", () => {
+  it("declares Claude Code as the only platform", () => {
+    expect(Object.keys(SHARED_HOOKS_BY_PLATFORM)).toEqual(["claude"]);
+    expect([...SHARED_HOOKS_BY_PLATFORM.claude].sort()).toEqual(
+      [
+        "inject-subagent-context.py",
+        "inject-workflow-state.py",
+        "session-start.py",
+      ].sort(),
+    );
+  });
+
   it("every capability-table entry names a real shared-hook file", () => {
     const realFiles = new Set(getSharedHookScripts().map((h) => h.name));
-    for (const [platform, hooks] of Object.entries(
-      SHARED_HOOKS_BY_PLATFORM,
-    )) {
+    for (const [platform, hooks] of Object.entries(SHARED_HOOKS_BY_PLATFORM)) {
       for (const hook of hooks) {
         expect(
           realFiles.has(hook),
@@ -51,9 +55,7 @@ describe("shared-hooks capability table", () => {
   it("statusline.py is not distributed by default", () => {
     const realFiles = new Set(getSharedHookScripts().map((h) => h.name));
     expect(realFiles.has("statusline.py")).toBe(false);
-    for (const [platform, hooks] of Object.entries(
-      SHARED_HOOKS_BY_PLATFORM,
-    )) {
+    for (const [platform, hooks] of Object.entries(SHARED_HOOKS_BY_PLATFORM)) {
       expect(
         (hooks as readonly string[]).includes("statusline.py"),
         `${platform} must not install the generated statusline.py hook by default`,
@@ -61,61 +63,26 @@ describe("shared-hooks capability table", () => {
     }
   });
 
-  it("inject-subagent-context.py is restricted to platforms with native sub-agent context delivery", () => {
-    // Codex uses SubagentStart.additionalContext; these remaining platforms
-    // are class-2 and load their context from an agent-definition prelude.
-    const class2 = new Set(["copilot", "gemini", "qoder", "trae"]);
-    for (const [platform, hooks] of Object.entries(
-      SHARED_HOOKS_BY_PLATFORM,
-    )) {
-      const has = hooks.includes("inject-subagent-context.py");
-      if (class2.has(platform))
-        expect(
-          has,
-          `${platform} is class-2 pull-based and must not ship inject-subagent-context.py`,
-        ).toBe(false);
+  // A shared hook script only does something if the platform's own hook config
+  // invokes it, and that config is a per-vendor file that cannot be derived.
+  // Both sides of this test ARE derived — from SHARED_HOOKS_BY_PLATFORM and
+  // from Claude's collectTemplates() — so a file added to the table without
+  // wiring `.claude/settings.json` fails the build instead of silently
+  // shipping a script nothing calls.
+  describe("shared hooks are registered in the Claude settings config", () => {
+    function claudeFiles(): Map<string, string> {
+      const files = collectPlatformTemplates("claude-code");
+      if (!files) {
+        throw new Error("claude-code collects no templates");
+      }
+      return files;
     }
 
-    expect(SHARED_HOOKS_BY_PLATFORM.codex).toContain(
-      "inject-subagent-context.py",
-    );
-  });
-
-  it("codex + copilot do not take the shared session-start.py (they bundle their own)", () => {
-    expect(SHARED_HOOKS_BY_PLATFORM.codex).not.toContain("session-start.py");
-    expect(SHARED_HOOKS_BY_PLATFORM.copilot).not.toContain("session-start.py");
-  });
-
-  // A shared hook script only does something if the platform's own hook config
-  // invokes it, and those configs are per-vendor files with different event
-  // names (`beforeShellExecution`, `PreToolUse`, `BeforeTool`) that cannot be
-  // derived. Both sides of this test ARE derived — from
-  // SHARED_HOOKS_BY_PLATFORM and from each platform's collectTemplates() — so
-  // adding platform #8 to the table without wiring its config fails the build
-  // instead of silently shipping a script nothing calls. Never hard-code the
-  // platform list here; that is the failure mode this test exists to prevent.
-  describe("shared hooks are registered in each platform's own hook config", () => {
-    function registrationsOf(
-      platform: string,
-      hook: SharedHookName,
-    ): string[] {
-      const tool = resolveCliFlag(platform);
-      if (!tool) {
-        throw new Error(
-          `${platform} in SHARED_HOOKS_BY_PLATFORM matches no AI_TOOLS cliFlag`,
-        );
-      }
-      const files = collectPlatformTemplates(tool);
-      if (!files) {
-        throw new Error(
-          `${platform} collects no templates, so its hook config cannot be checked`,
-        );
-      }
+    function registrationsOf(hook: string): string[] {
       // Registration means a config invokes the script by path
-      // (`.gemini/hooks/<hook>`), which is what distinguishes it from the
-      // reference docs that merely name the file in a table. Hook configs are
-      // never markdown on any platform.
-      return [...files]
+      // (`.claude/hooks/<hook>`), which is what distinguishes it from docs
+      // that merely name the file in a table. Hook configs are never markdown.
+      return [...claudeFiles()]
         .filter(
           ([filePath, content]) =>
             !filePath.endsWith(hook) &&
@@ -125,63 +92,25 @@ describe("shared-hooks capability table", () => {
         .map(([filePath]) => filePath);
     }
 
-    const SHELL_HOOK: SharedHookName = "inject-shell-session-context.py";
-
-    it("every platform declaring the shell-session hook invokes it from its config", () => {
-      const declaring = Object.entries(SHARED_HOOKS_BY_PLATFORM).filter(
-        ([, hooks]) => hooks.includes(SHELL_HOOK),
-      );
-      // Cursor has shipped this since 0.5.0; an empty list means the filter
-      // above silently stopped matching and every assertion below is vacuous.
-      expect(declaring.length).toBeGreaterThan(0);
-
-      for (const [platform] of declaring) {
+    for (const hook of ALL_HOOK_FILES) {
+      it(`${hook} is invoked from .claude/settings.json`, () => {
         expect(
-          registrationsOf(platform, SHELL_HOOK),
-          `${platform} declares ${SHELL_HOOK} but no ${platform} config template invokes it — the script would be installed and never run`,
-        ).not.toHaveLength(0);
-      }
-    });
+          registrationsOf(hook),
+          `${hook} is declared for Claude but no Claude config invokes it — the script would be installed and never run`,
+        ).toContain(".claude/settings.json");
+      });
+    }
 
-    it("no platform invokes the shell-session hook without declaring it", () => {
-      for (const [platform, hooks] of Object.entries(
-        SHARED_HOOKS_BY_PLATFORM,
-      )) {
-        if (hooks.includes(SHELL_HOOK)) continue;
+    it("no shared hook file is invoked without being declared", () => {
+      const declared = new Set<string>(SHARED_HOOKS_BY_PLATFORM.claude);
+      for (const hook of getSharedHookScripts()) {
+        if (declared.has(hook.name)) continue;
         expect(
-          registrationsOf(platform, SHELL_HOOK),
-          `${platform} invokes ${SHELL_HOOK} from its config but does not declare it — the config points at a script that is never installed`,
+          registrationsOf(hook.name),
+          `${hook.name} exists but is not declared for Claude`,
         ).toHaveLength(0);
       }
     });
-  });
-
-  it("kiro registers session-start, workflow-state, and subagent-context hooks", () => {
-    // Kiro wires per-turn + spawn hooks on both surfaces (CLI agent
-    // userPromptSubmit/agentSpawn + IDE .kiro.hook promptSubmit), so it ships
-    // the same trio as other agent-capable push-based platforms.
-    expect([...SHARED_HOOKS_BY_PLATFORM.kiro].sort()).toEqual(
-      [
-        "inject-subagent-context.py",
-        "inject-workflow-state.py",
-        "session-start.py",
-      ].sort(),
-    );
-  });
-
-  it("zcode registers session-start, workflow-state, subagent-context, and shell-session hooks", () => {
-    // ZCode 3.x ships a workspace hook config (.zcode/config.json) covering
-    // SessionStart + UserPromptSubmit + PreToolUse Agent/Task + PreToolUse
-    // Bash. ZCode is the platform with no verified session env var name at all,
-    // so the PreToolUse Bash ticket is its only route to session identity.
-    expect([...SHARED_HOOKS_BY_PLATFORM.zcode].sort()).toEqual(
-      [
-        "inject-shell-session-context.py",
-        "inject-subagent-context.py",
-        "inject-workflow-state.py",
-        "session-start.py",
-      ].sort(),
-    );
   });
 
   it("getSharedHookScriptsForPlatform returns exactly the declared set per platform", () => {
@@ -200,7 +129,7 @@ describe("shared-hooks capability table", () => {
     // Guards against a new shared hook being added without the capability
     // table being updated.
     const actual = new Set(getSharedHookScripts().map((h) => h.name));
-    const expected = new Set(ALL_HOOK_FILES);
+    const expected = new Set<string>(ALL_HOOK_FILES);
     expect(actual).toEqual(expected);
   });
 
@@ -218,12 +147,17 @@ describe("shared-hooks capability table", () => {
     const sessionStart = getSharedHookScripts().find(
       (h) => h.name === "session-start.py",
     );
-    expect(sessionStart, "session-start.py is missing from shared-hooks/").toBeDefined();
+    expect(
+      sessionStart,
+      "session-start.py is missing from shared-hooks/",
+    ).toBeDefined();
     const content = sessionStart ? sessionStart.content : "";
     expect(content).toContain("<trellis-workflow>");
     expect(content).toContain("Task context order");
     expect(content).toContain("jsonl entries -> `prd.md`");
-    expect(content).toContain("Lightweight task can request start review with PRD-only");
+    expect(content).toContain(
+      "Lightweight task can request start review with PRD-only",
+    );
     expect(content).toContain("complex task must add");
     expect(content).not.toContain("Status: READY");
     expect(content).not.toContain("<workflow>");
@@ -238,5 +172,29 @@ describe("shared-hooks capability table", () => {
       expect(content).not.toContain("BaseException");
       expect(content).not.toMatch(EMPTY_EXCEPT_PASS_RE);
     }
+  });
+
+  it("Claude hooks emit the Claude-specific output envelopes", () => {
+    const byName = new Map(
+      getSharedHookScripts().map((h) => [h.name, h.content]),
+    );
+
+    // session-start.py: hookSpecificOutput + the legacy top-level mirror.
+    const sessionStart = byName.get("session-start.py") ?? "";
+    expect(sessionStart).toContain('"hookEventName": "SessionStart"');
+    expect(sessionStart).toContain(
+      'result["additional_context"] = context_text',
+    );
+
+    // inject-workflow-state.py: UserPromptSubmit, no other host's event name.
+    const workflowState = byName.get("inject-workflow-state.py") ?? "";
+    expect(workflowState).toContain('"hookEventName": "UserPromptSubmit"');
+    expect(workflowState).not.toContain("BeforeAgent");
+
+    // inject-subagent-context.py: single Claude PreToolUse envelope.
+    const subagent = byName.get("inject-subagent-context.py") ?? "";
+    expect(subagent).toContain('"hookEventName": "PreToolUse"');
+    expect(subagent).toContain('"updatedInput": updated');
+    expect(subagent).not.toContain("SubagentStart");
   });
 });

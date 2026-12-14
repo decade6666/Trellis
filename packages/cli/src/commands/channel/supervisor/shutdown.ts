@@ -14,10 +14,9 @@
  *     any in-progress killed-append from a concurrent shutdown completes
  *
  * Step 2 of the supervisor refactor: this absorbs the 5 reviewer issues
- * (codex #1 crashed-without-done, #2 fire-and-forget shutdown, #3 spawn
- * after shutdown requested, #4 handshake error detail; claude M2 post-
- * spawn error ordering, L1 pre-spawn double-fire guard) into a single
- * state machine. The supervisor.ts orchestrator stays mostly mechanical.
+ * (crashed-without-done, fire-and-forget shutdown, spawn after shutdown
+ * requested, pre-spawn double-fire guard; post-spawn error ordering) into
+ * a single state machine. The supervisor.ts orchestrator stays mechanical.
  */
 
 import type { ChildProcessByStdio } from "node:child_process";

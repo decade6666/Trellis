@@ -26,15 +26,14 @@ Core owns:
 - task record helpers that are useful outside the CLI
 - structured types shared by CLI, tests, and future SDK consumers
 - pure validation and normalization logic that should not depend on Commander or Chalk
-- the `mem` retrieval domain under `packages/core/src/mem/`: persisted-session readers (Claude Code / Codex / OpenCode), search and relevance scoring, dialogue-context extraction, brainstorm-phase slicing, and project aggregation
+- the `mem` retrieval domain under `packages/core/src/mem/`: the persisted-session reader for Claude Code, search and relevance scoring, dialogue-context extraction, brainstorm-phase slicing, and project aggregation
 
 CLI owns:
 
 - command definitions and option parsing (including `tl mem` argv parsing)
 - help text and terminal output (including `tl mem` row formatting and `--json` shaping)
 - prompts, confirmations, exit codes, and `process.exit`
-- the OpenCode-unavailable stderr notice for `tl mem` (a presentation concern, not a core one)
-- template copying, dogfooding paths, migration manifest application, and update UX
+- template copying, template-file paths, migration manifest application, and update UX
 - release scripts and CI-specific package orchestration
 
 When logic starts in the CLI but is needed by another package or embedding app, move the reusable part into core and leave only CLI rendering and option translation in the CLI package.
@@ -123,7 +122,7 @@ Core owns:
 - `probeWorkerRuntime` / `reconcileWorkerLiveness` — host-local pid-file
   observation, kept separate from the durable projection;
   `reconcileWorkerLiveness` defaults to no durable writes
-- `readChannelEvents` cursor pagination (`beforeSeq` / `afterSeq` / `limit`);
+- `readChannelEvents` sequence pagination (`beforeSeq` / `afterSeq` / `limit`);
   the read-all default is preserved when no option is set
 - `watchChannels` + `channelCursorKey` — cross-channel fan-in with
   per-channel cursors and dynamic channel discovery (project / global scope)
@@ -183,7 +182,7 @@ Core behavior should be tested in `packages/core` when the behavior can run with
 
 If a CLI test duplicates a pure core test, move the pure assertion to core and keep only the CLI-specific behavior in the CLI test.
 
-`mem` is the worked example of this rule: the pure retrieval/search/phase/adapter tests live in `packages/core/test/mem/**`, while `packages/cli/test/commands/mem-*.test.ts` keeps only CLI-wrapper coverage — argv parsing, `--json` output shape, exit behavior, and the OpenCode warning.
+`mem` is the worked example of this rule: the pure retrieval/search/phase/adapter tests live in `packages/core/test/mem/**`, while `packages/cli/test/commands/mem-*.test.ts` keeps only CLI-wrapper coverage — argv parsing, `--json` output shape, and exit behavior.
 
 ## Boundary: core task schema vs .trellis Python scripts
 
@@ -200,6 +199,6 @@ Rule of thumb when changing task behavior:
   writers together.
 - New **behavior** on existing fields (flags, rendering, warnings) → Python
   (template + dogfood copies) only; core needs nothing.
-- The only template code with a genuine dual implementation is sub-agent context
-  injection (Python shared hook ↔ Pi extension) — see the Context Injection
-  Limits Contract in platform-integration.md.
+- Sub-agent context injection exists once, in
+  `templates/shared-hooks/inject-subagent-context.py` — see the Context
+  Injection Limits section of `platform-integration.md`.

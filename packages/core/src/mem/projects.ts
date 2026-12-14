@@ -13,10 +13,9 @@ import {
 } from "./types.js";
 
 function emptyByPlatform(): Record<MemSourceKind, number> {
-  return Object.fromEntries(MEM_SOURCE_KINDS.map((kind) => [kind, 0])) as Record<
-    MemSourceKind,
-    number
-  >;
+  return Object.fromEntries(
+    MEM_SOURCE_KINDS.map((kind) => [kind, 0]),
+  ) as Record<MemSourceKind, number>;
 }
 
 /**
@@ -30,7 +29,7 @@ export function listMemProjects(
 ): MemProjectSummary[] {
   const f = resolveFilter(options?.filter);
   const warnings: MemWarning[] = [];
-  const all = listAll({ ...f, cwd: undefined, limit: WIDE_LIMIT }, warnings);
+  const all = listAll({ ...f, cwd: undefined, limit: WIDE_LIMIT });
   for (const warning of warnings) options?.onWarning?.(warning);
 
   const byCwd = new Map<string, MemProjectSummary>();

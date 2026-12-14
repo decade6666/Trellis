@@ -37,7 +37,7 @@ describe("managed-removal strict planning", () => {
 
   it("accepts a relative POSIX manifest path", () => {
     expect(() =>
-      validateManagedRelativePath(".codex/hooks/session-start.py"),
+      validateManagedRelativePath(".claude/hooks/session-start.py"),
     ).not.toThrow();
   });
 
@@ -48,11 +48,11 @@ describe("managed-removal strict planning", () => {
       const project = path.join(tmpDir, "project");
       fs.mkdirSync(external);
       fs.mkdirSync(project);
-      fs.symlinkSync(external, path.join(project, ".codex"));
+      fs.symlinkSync(external, path.join(project, ".claude"));
 
-      expect(() => assertSafeManagedPath(project, ".codex/hooks.json")).toThrow(
-        /escapes project root/,
-      );
+      expect(() =>
+        assertSafeManagedPath(project, ".claude/settings.json"),
+      ).toThrow(/escapes project root/);
     },
   );
 
@@ -61,12 +61,12 @@ describe("managed-removal strict planning", () => {
     () => {
       const target = path.join(tmpDir, "target.json");
       fs.writeFileSync(target, '{"user":true}\n');
-      fs.mkdirSync(path.join(tmpDir, ".codex"));
-      fs.symlinkSync(target, path.join(tmpDir, ".codex", "hooks.json"));
+      fs.mkdirSync(path.join(tmpDir, ".claude"));
+      fs.symlinkSync(target, path.join(tmpDir, ".claude", "settings.json"));
 
       const plan = buildManagedRemovalPlan(
         tmpDir,
-        { ".codex/hooks.json": "hash" },
+        { ".claude/settings.json": "hash" },
         { strictPaths: true },
       );
       expect(plan.modifications).toEqual([]);
@@ -77,13 +77,13 @@ describe("managed-removal strict planning", () => {
   );
 
   it("fails closed when a malformed mixed file cannot be scrubbed", () => {
-    fs.mkdirSync(path.join(tmpDir, ".codex"));
-    fs.writeFileSync(path.join(tmpDir, ".codex", "hooks.json"), "{broken");
+    fs.mkdirSync(path.join(tmpDir, ".claude"));
+    fs.writeFileSync(path.join(tmpDir, ".claude", "settings.json"), "{broken");
 
     expect(() =>
       buildManagedRemovalPlan(
         tmpDir,
-        { ".codex/hooks.json": "hash" },
+        { ".claude/settings.json": "hash" },
         { strictPaths: true },
       ),
     ).toThrow(/Cannot prove Trellis content was removed/);

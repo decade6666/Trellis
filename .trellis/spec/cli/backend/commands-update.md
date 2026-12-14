@@ -148,7 +148,9 @@ Opt-in to apply file migrations (renames/deletes/dir renames). Without it: migra
 
 ### Tag flag (`--tag <beta|rc|latest>`)
 
-There is no `--tag` flag on `trellis update` today. Version selection is implicit: `update()` always uses the version of the installed CLI (`constants/version.ts:VERSION`). Users who want a specific CLI channel should run `trellis upgrade --tag beta` (or `latest` / `rc`) first, then run `trellis update`. The npm-version check in `commands/update.ts:getLatestNpmVersion` only looks at the `latest` dist-tag and is purely advisory ("⚠️ Your CLI is behind npm").
+There is no `--tag` flag on `trellis update`, and **`update` makes no network request to look for a newer CLI**. Version selection is implicit: `update()` always uses the version of the installed CLI (`constants/version.ts:VERSION`).
+
+This is a Claude-only fork distributed from source, not from npm. The pre-fork `getLatestNpmVersion()` call (registry.npmjs.org) and the "⚠️ Your CLI is behind npm — run trellis upgrade" banner were removed. `setupProxy()` stays — the optional registry-backed spec template download still fetches over the network. `trellis upgrade` no longer installs anything; it prints how to rebuild and install the fork (see [commands-upgrade.md](./commands-upgrade.md)). A test in `test/commands/update-retirement.test.ts` stubs `fetch` and asserts `update()` never calls it for this fork's paths.
 
 ---
 
@@ -165,7 +167,10 @@ Migration state is then run through `commands/update.ts:classifyMigrations` agai
 | `auto` | source unmodified, target free or matches template |
 | `confirm` | source modified by user (hash mismatch) |
 | `conflict` | both source and target exist with user content |
+| `kept` | `delete` item with `keepIfModified` whose source is modified or unhashed — never deleted, never prompted |
 | `skip` | source missing, path is `PROTECTED_PATHS`, or (see below) an unowned `rename-dir` source |
+
+`keepIfModified` is the retirement-migration contract: `0.6.18-lean.1.json` lists ~900 `delete` actions for the retired platform files, and the manifest sets `keepIfModified: true` once at the top level (propagated to every item by `migrations/index.ts:withManifestDefaults`). An item lands in `kept` when the file no longer matches its recorded template hash, or was never hash-tracked at all. A `kept` item is removed from neither disk nor the report: `executeMigrations` prints it, drops its `.template-hashes.json` key via `utils/template-hash.ts:removeHashes()` (so `trellis uninstall` cannot later delete it), and skips it for both `-f` and `-s`. `kept` counts as pending migration work, so the breaking-change gate still fires on a run where every retired file was edited. See [migrations.md → `keepIfModified`](./migrations.md#keepifmodified退役迁移的改过就不删).
 
 `rename-dir` has an extra ownership gate when the target is absent: `commands/update.ts:dirHasManifestEntries(item.from, hashes)` must find at least one manifest-tracked file under that source directory before it lands in `auto`. If the manifest has no record of the directory — e.g. a user's own `.windsurf/` editor config that merely shares a path with a retired Trellis platform dir — the item goes to `skip` instead, even under `--force` (skip never executes). See [Filesystem Safety § 2–3](./filesystem-safety.md) for the rationale and the other ownership/backup gates it's modeled after.
 
@@ -190,7 +195,7 @@ Why hard-fail: the alternative path silently bumps `.trellis/.version` on succes
 
 Hard-fail conditions, all of which must be true:
 
-- there is real migration work pending (excluding `safe-file-delete`)
+- there is real migration work pending (excluding `safe-file-delete`; `kept` items count, so an all-edited retirement still gates)
 - `--migrate` was not passed
 - `--dry-run` was not passed (preview is always allowed)
 - the upgrade is a real upgrade (not same-version, not downgrade)
@@ -210,7 +215,7 @@ Rationale: honoring `update.skip` during a breaking upgrade leaves the project p
 
 Order of operations in `commands/update.ts:update` (after the `Proceed?` confirm, when not dry-run):
 
-1. **Backup** — `commands/update.ts:createFullBackup` snapshots every `BACKUP_DIRS` (= `configurators/index.ts:ALL_MANAGED_DIRS`) entry plus `BACKUP_FILES` (= `AGENTS.md`) into `.trellis/.backup-<ISO-timestamp>/`. `commands/update.ts:shouldExcludeFromBackup` filters out previous backups, `node_modules/`, user-data dirs (`workspace/`, `tasks/`, `spec/`, `backlog/`, `agent-traces/`), and platform-native worktree dirs (`/worktrees/`, `/worktree/`). Symlinks (and Windows directory junctions) are never followed in `commands/update.ts:collectAllFiles` — a junction to an ancestor would loop forever.
+1. **Backup** — `commands/update.ts:createFullBackup` snapshots every `BACKUP_DIRS` entry plus `BACKUP_FILES` (= `AGENTS.md`) into `.trellis/.backup-<ISO-timestamp>/`. `BACKUP_DIRS` is `ALL_MANAGED_DIRS` (the live registry) **plus `RETIRED_PLATFORM_DIRS`** from `utils/managed-paths.ts`, so a retirement migration can still be undone from the snapshot: the retired platform directories are captured before `executeMigrations` deletes anything inside them. `commands/update.ts:shouldExcludeFromBackup` filters out previous backups, `node_modules/`, user-data dirs (`workspace/`, `tasks/`, `spec/`, `backlog/`, `agent-traces/`), and platform-native worktree dirs (`/worktrees/`, `/worktree/`). Symlinks (and Windows directory junctions) are never followed in `commands/update.ts:collectAllFiles` — a junction to an ancestor would loop forever.
 
 2. **Migrations** (only if `--migrate`) — `commands/update.ts:executeMigrations` runs `auto` items first (sorted by depth), then `confirm` items via `commands/update.ts:promptMigrationAction` (or `--force` / `--skip-all` short-circuits). Default action for prompts is `backup-rename`: leaves `<new-path>.backup` of the user's modified content alongside the rename, so users can diff inline without digging through the snapshot. Hash tracking is updated via `utils/template-hash.ts:renameHash` / `removeHash`. Empty source dirs are pruned by `commands/update.ts:cleanupEmptyDirs` (gated by `configurators/index.ts:isManagedPath` + `isManagedRootDir` — never deletes managed roots themselves, never crosses into unmanaged paths). After regular migrations, the hardcoded `traces-*.md → journal-*.md` workspace walk (`commands/update.ts:renameTracesToJournal`) runs; files whose journal target already exists are skipped (not overwritten) and printed as a yellow "Kept ... its journal target already exists" warning.
 
@@ -264,7 +269,7 @@ Update and init share the same template producers:
 |---|---|
 | Collect platform files | `configurators/index.ts:collectPlatformTemplates` (init does it via `configurePlatform` writing them out; update gathers them via the parallel `collectTemplates` lambda in `PLATFORM_FUNCTIONS`) |
 | Detect platforms | `configurators/index.ts:getConfiguredPlatforms` |
-| Backup roots | `configurators/index.ts:ALL_MANAGED_DIRS` (also the source of `BACKUP_DIRS` in update) |
+| Backup roots | `configurators/index.ts:ALL_MANAGED_DIRS` + `utils/managed-paths.ts:RETIRED_PLATFORM_DIRS` (= `BACKUP_DIRS` in update) |
 | Empty-dir cleanup gate | `configurators/index.ts:isManagedPath` / `isManagedRootDir` |
 | Python script bundle | `templates/trellis/index.ts:getAllScripts` |
 | Init hash seeding | `utils/template-hash.ts:initializeHashes` (init); update keeps it fresh via `updateHashes` |
@@ -358,7 +363,7 @@ platform detections and unsafe update/uninstall plans.
 ### Things that look like bugs but aren't
 
 - The `Proceed?` prompt asks for confirmation even when the only "change" is a version bump. Some of those cases short-circuit before the prompt (no file changes, no migrations, no safe-deletes — see the early return after `analyzeChanges`); others legitimately have changes worth confirming.
-- `getLatestNpmVersion` failure ("unable to fetch") is silent on the npm side and prints a single grayed-out line. The proxy setup happens in `commands/update.ts:update` via `utils/proxy.ts:setupProxy`; users behind a corporate proxy without `HTTP_PROXY` / `HTTPS_PROXY` set will see the gray line forever. This is intentional — the npm check is advisory only.
+- `update` prints no "Latest on npm" line at all — the fork removed that check because it installs from source, not the registry. If you see such a line, you are running an upstream build.
 
 ---
 

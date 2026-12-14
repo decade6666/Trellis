@@ -1,70 +1,51 @@
 # `trellis upgrade` Command
 
-How `trellis upgrade` upgrades the globally installed Trellis CLI package.
+How `trellis upgrade` behaves in this Claude Code-only fork.
 
 This command is intentionally separate from `trellis update`:
 
-- `trellis upgrade` updates the **CLI binary** by running npm's global install.
-- `trellis update` updates a **project's bundled Trellis files** under `.trellis/`
-  and platform directories.
+- `trellis upgrade` tells the user how to install a newer **CLI binary**.
+- `trellis update` updates a **project's bundled Trellis files** under
+  `.trellis/` and `.claude/`.
 
 ---
 
 ## User-facing contract
 
 ```text
-trellis upgrade [--tag <tag-or-version>] [--dry-run]
+trellis upgrade [--dry-run]
 ```
 
 Behavior:
 
-- Builds and runs `npm install -g @mindfoldhq/trellis@<tag>`.
-- POSIX execution must spawn `npm` directly without shell execution.
-- Windows execution must route through `cmd.exe /d /s /c npm install -g ...`
-  instead of directly spawning `npm.cmd`.
-- Uses the current CLI channel by default:
-  - stable versions install `@latest`
-  - `-beta.*` versions install `@beta`
-  - `-rc.*` versions install `@rc`
-- `--tag <tag-or-version>` overrides the inferred channel. Accept simple npm
-  dist-tags or versions such as `latest`, `beta`, `rc`, or `0.6.0-beta.8`.
-- `--dry-run` prints the exact npm command and exits without changing anything.
+- **Never installs anything and never contacts npm.** The fork is distributed
+  from source; resolving `@mindfoldhq/trellis` from the public registry would
+  replace this build with upstream and silently reintroduce every platform the
+  fork removed.
+- Prints the rebuild-and-install steps (`FORK_UPGRADE_STEPS` in
+  `commands/upgrade.ts`):
+  1. `pnpm build`
+  2. `pnpm pack --pack-destination .` in `packages/core` and `packages/cli`
+  3. `npm i -g ./mindfoldhq-trellis-core-*.tgz ./mindfoldhq-trellis-*.tgz`
+- Prints verification commands (`trellis --version`,
+  `npm ls -g @mindfoldhq/trellis-core`).
+- `--dry-run` adds a "no changes made" line; the command mutates nothing in
+  either mode, so the flag is purely informational.
 
-The implementation does not detect or preserve the original installer. Trellis
-is published as an npm package, so npm is the upgrade backend even when the user
-installed Node through pnpm, Homebrew, Volta, proto, or another manager.
+There is no `--tag` flag. The pre-fork version picked an npm dist-tag from the
+version string (`beta` / `rc` / `latest`); that inference is gone and must not
+return — even a hypothetical `0.6.18-lean.1` would have fallen through to
+`latest` and installed upstream.
 
 ---
 
-## Failure behavior
+## Implementation
 
-- If npm is unavailable, fail with the manual npm command.
-- If npm exits non-zero, surface the exit code.
-- If npm is interrupted by a signal, report the signal.
-- Append troubleshooting guidance for npm global prefix / PATH mismatches,
-  permissions, existing-bin or locked-file conflicts, and the manual command.
-- Do not automatically run `sudo`, pass `--force`, rewrite npm prefix, delete
-  files, or detect package managers.
-- Reject shell-shaped `--tag` input before spawning npm. Never build a shell
-  command string for POSIX execution.
-
-## Success behavior
-
-After npm reports success, print both:
-
-```text
-trellis --version
-```
-
-and a platform-specific binary-resolution check:
-
-```text
-which trellis   # POSIX
-where trellis   # Windows
-```
-
-This catches the common case where npm installed into one global prefix while
-the user's shell still resolves an older `trellis` binary earlier on PATH.
+- `commands/upgrade.ts` exports `FORK_UPGRADE_STEPS`, `formatUpgradeInstructions()`,
+  and `upgrade(options)`.
+- The command takes no injectable runner. It has no `node:child_process` import
+  and no `fetch` call, so there is nothing to spawn or request.
+- `cli/index.ts` wires `upgrade` with only `--dry-run`.
 
 ---
 
@@ -76,23 +57,19 @@ Any user-facing hint that previously said:
 npm install -g @mindfoldhq/trellis@latest
 ```
 
-should now prefer:
-
-```text
-trellis upgrade
-```
-
-This applies to CLI startup warnings, `trellis update` downgrade guidance, and
-session-start update hints.
+should now say `trellis upgrade`, which prints the fork instructions above.
+This applies to CLI startup warnings and `trellis update` downgrade guidance.
+The `trellis update` run itself no longer checks npm for a newer CLI, so there
+is no "behind npm" banner to point at `trellis upgrade` in the first place.
 
 ---
 
-## Test requirements
+## Test requirements (`test/commands/upgrade.test.ts`)
 
-- Tag inference: stable → `latest`, beta → `beta`, RC → `rc`.
-- Explicit tag override.
-- Invalid tag rejection.
-- POSIX direct npm command with `shell: false`.
-- Windows `cmd.exe /d /s /c npm ...` command plan with `shell: false`.
-- Dry-run does not spawn npm.
-- Non-zero npm exit becomes a command failure with troubleshooting guidance.
+- The printed instructions contain the tarball install line and `pnpm build`;
+  they do **not** contain `npm i(nstall) -g @mindfoldhq/trellis@`.
+- `upgrade()` never calls `spawnSync`/`execSync` (child process is mocked).
+- `upgrade()` never calls `fetch`.
+- `--dry-run` reports no changes made.
+- `formatUpgradeInstructions()` names both packages and the verification
+  commands.

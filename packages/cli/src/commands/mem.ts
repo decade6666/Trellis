@@ -136,13 +136,9 @@ function printSessions(rows: readonly MemSessionInfo[]): void {
   }
   for (const s of rows) {
     const id = s.id.length > 12 ? s.id.slice(0, 12) : s.id.padEnd(12);
-    const parentTag = s.parent_id
-      ? `  ↳ child of ${s.parent_id.slice(0, 12)}`
-      : "";
     console.log(
       `[${s.platform.padEnd(8)}] ${shortDate(s.updated ?? s.created)}  ${id}  ${shortPath(s.cwd)}` +
-        (s.title ? `  — ${s.title}` : "") +
-        parentTag,
+        (s.title ? `  — ${s.title}` : ""),
     );
   }
 }
@@ -182,12 +178,7 @@ function cmdSearch(argv: Argv): void {
   const kw = argv.positional[0];
   if (!kw) die("usage: search <keyword>");
   const f = buildFilter(argv.flags);
-  const includeChildren = argv.flags["include-children"] === true;
-  const result = searchMemSessions({
-    keyword: kw,
-    filter: f,
-    includeChildren,
-  });
+  const result = searchMemSessions({ keyword: kw, filter: f });
   printWarnings(result.warnings);
   const top = result.matches;
 
@@ -201,7 +192,6 @@ function cmdSearch(argv: Argv): void {
           user_count: m.hit.userCount,
           asst_count: m.hit.asstCount,
           total_turns: m.hit.totalTurns,
-          descendants_merged: includeChildren ? m.descendantsMerged : 0,
           excerpts: m.hit.excerpts,
         })),
         null,
@@ -211,8 +201,7 @@ function cmdSearch(argv: Argv): void {
     return;
   }
   console.log(
-    `scope: ${f.cwd ? `project=${shortPath(f.cwd)}` : "global"}  keyword="${kw}"  platform=${f.platform}` +
-      (includeChildren ? `  include-children=on` : ""),
+    `scope: ${f.cwd ? `project=${shortPath(f.cwd)}` : "global"}  keyword="${kw}"  platform=${f.platform}`,
   );
   if (top.length === 0) {
     console.log("(no matches)");
@@ -222,13 +211,9 @@ function cmdSearch(argv: Argv): void {
     const s = m.session;
     const idShort = s.id.slice(0, 12);
     const score = m.score.toFixed(3);
-    const childTag =
-      includeChildren && m.descendantsMerged > 0
-        ? `  +${m.descendantsMerged} child`
-        : "";
     console.log(
       `\n[${s.platform.padEnd(8)}] ${shortDate(s.updated ?? s.created)}  ${idShort}  ${shortPath(s.cwd)}` +
-        `  score=${score}  hits=${m.hit.count} (u=${m.hit.userCount},a=${m.hit.asstCount})  turns=${m.hit.totalTurns}${childTag}` +
+        `  score=${score}  hits=${m.hit.count} (u=${m.hit.userCount},a=${m.hit.asstCount})  turns=${m.hit.totalTurns}` +
         (s.title ? `  — ${s.title}` : ""),
     );
     for (const ex of m.hit.excerpts) {
@@ -301,7 +286,6 @@ function cmdContext(argv: Argv): void {
     "--max-chars",
     6000,
   );
-  const includeChildren = argv.flags["include-children"] === true;
 
   let result;
   try {
@@ -312,7 +296,6 @@ function cmdContext(argv: Argv): void {
       turns: nTurns,
       around,
       maxChars,
-      includeChildren,
     });
   } catch (error) {
     if (error instanceof MemSessionNotFoundError) {
@@ -332,7 +315,6 @@ function cmdContext(argv: Argv): void {
           query: result.query,
           total_turns: result.totalTurns,
           total_hit_turns: result.totalHitTurns,
-          merged_children: result.mergedChildren,
           turns: result.turns.map((t) => ({
             idx: t.idx,
             role: t.role,
@@ -364,8 +346,6 @@ function cmdContext(argv: Argv): void {
     console.log(
       `# no grep — showing first ${shown} turns of ${result.totalTurns}`,
     );
-  if (result.mergedChildren > 0)
-    console.log(`# merged_children: ${result.mergedChildren}`);
   console.log(
     `# turns shown: ${result.turns.length}  budget_used: ${result.budgetUsed}/${result.maxChars} chars`,
   );
@@ -447,7 +427,7 @@ function cmdExtract(argv: Argv): void {
 }
 
 function cmdHelp(): void {
-  console.log(`trellis mem — list/search Claude/Codex/Devin/Grok/OpenCode/Pi/ZCode sessions
+  console.log(`trellis mem — list/search Claude Code sessions
 
 commands:
   list                          list sessions (default if no command)
@@ -467,12 +447,10 @@ flags:
   --limit N                              cap output (default 50)
   --grep KW                              extract / context: filter turns by keyword (multi-token AND)
   --phase brainstorm|implement|all       extract: slice by Trellis brainstorm windows
-                                         (default all; brainstorm = [task.py create, task.py start);
-                                         Claude/Codex/Devin/Grok/Pi/ZCode supported; OpenCode warns + returns all)
+                                         (default all; brainstorm = [task.py create, task.py start))
   --turns N                              context: number of hit turns to return (default 3)
   --around N                             context: turns of surrounding context per hit (default 1)
   --max-chars N                          context: total char budget (default 6000, ~1500 tokens)
-  --include-children                     search / context: merge OpenCode sub-agent sessions into parent
   --json                                 emit JSON
   --help, -h                             show this help
 

@@ -8,14 +8,13 @@
 
 <p align="center">
 <strong>An out-of-the-box engineering framework for AI coding.</strong><br/>
-<sub>AI writes code fast, but every session it starts from scratch — no memory of your project, your conventions, or your team's requirements. Trellis persists specs, tasks, and memory into your repo, so any coding agent works to your engineering standards.</sub>
+<sub>AI writes code fast, but every session it starts from scratch — no memory of your project, your conventions, or your team's requirements. Trellis persists specs, tasks, and memory into your repo, so Claude Code works to your engineering standards.</sub>
 </p>
 
 <p align="center">
 <a href="./README_CN.md">简体中文</a> •
 <a href="https://docs.trytrellis.app/">Docs</a> •
 <a href="https://docs.trytrellis.app/start/install-and-first-task">Quick Start</a> •
-<a href="https://docs.trytrellis.app/advanced/multi-platform">Supported Platforms</a> •
 <a href="https://docs.trytrellis.app/start/real-world-scenarios">Use Cases</a>
 </p>
 
@@ -44,7 +43,7 @@
 | **Task-centered workflow** | Keep PRDs, implementation context, review context, and task status in `.trellis/tasks/` so AI work stays structured. |
 | **Project memory** | Journals in `.trellis/workspace/` preserve what happened last time, so each new session starts with real context. |
 | **Team-shared standards** | Specs live in the repo, so one person's hard-won workflow or rule can benefit the whole team. |
-| **Multi-platform setup** | Bring the same Trellis structure to 22 AI coding platforms instead of rebuilding your workflow per tool. |
+| **Claude Code only** | This fork targets Claude Code exclusively: one registry, one set of templates, one set of hooks. |
 
 ## Prerequisites:
 
@@ -54,17 +53,17 @@
 ## Quick Start
 
 ```bash
-# 1. Install Trellis
-npm install -g @mindfoldhq/trellis@latest
+# 1. Install Trellis (this fork is installed from source, not from npm)
+pnpm build && pnpm pack --pack-destination . # in packages/core and packages/cli
+npm install -g ./mindfoldhq-trellis-core-*.tgz ./mindfoldhq-trellis-*.tgz
 
 # 2. Initialize in your repo
 trellis init -u your-name
-
-# 3. Or initialize with the platforms you actually use
-trellis init --cursor --opencode --codex -u your-name
 ```
 
-See the [Quick Start](https://docs.trytrellis.app/start/install-and-first-task) and [Supported Platforms](https://docs.trytrellis.app/advanced/multi-platform) guides for setup details.
+See the [Quick Start](https://docs.trytrellis.app/start/install-and-first-task) guide for setup details.
+
+> This is a personal fork of Trellis supporting **Claude Code only**. `trellis init` writes `.claude/`, `.trellis/` and `AGENTS.md`; there are no other platform flags. Run `trellis upgrade` to see how to rebuild and install the fork.
 
 ## How to Use
 
@@ -89,7 +88,6 @@ Trellis runs a 4-phase loop with auto-invoked skills and sub-agents:
 | Need                            | Link                                                                           |
 | ------------------------------- | ------------------------------------------------------------------------------ |
 | Install Trellis in a repo       | [Quick Start](https://docs.trytrellis.app/start/install-and-first-task)        |
-| Understand platform differences | [Supported Platforms](https://docs.trytrellis.app/advanced/multi-platform)     |
 | See the workflow in practice    | [Real-World Scenarios](https://docs.trytrellis.app/start/real-world-scenarios) |
 | Start from spec templates       | [Spec Templates](https://docs.trytrellis.app/templates/specs-index)            |
 | Track releases                  | [Changelog](https://docs.trytrellis.app/changelog)                             |
@@ -97,23 +95,23 @@ Trellis runs a 4-phase loop with auto-invoked skills and sub-agents:
 ## FAQ
 
 <details>
-<summary><strong>How is Trellis different from <code>CLAUDE.md</code>, <code>AGENTS.md</code>, or <code>.cursorrules</code>?</strong></summary>
+<summary><strong>How is Trellis different from <code>CLAUDE.md</code> or <code>AGENTS.md</code>?</strong></summary>
 
-Those files are useful entry points, but they tend to become monolithic. Trellis adds scoped specs, task PRDs, workflow gates, workspace memory, and platform-aware generated files around them.
+Those files are useful entry points, but they tend to become monolithic. Trellis adds scoped specs, task PRDs, workflow gates, workspace memory, and generated files around them.
 
 </details>
 
 <details>
 <summary><strong>Is Trellis only for Claude Code?</strong></summary>
 
-No. Trellis is a project layer that works across multiple coding agents and IDEs.
+Yes. This fork is Claude Code only — that is the whole point of the fork. The upstream project supports more platforms.
 
 </details>
 
 <details>
 <summary><strong>Is Trellis for solo developers or teams?</strong></summary>
 
-Both. Solo developers use it for memory and repeatable workflow. Teams get the larger benefit: shared standards, task boundaries, reviewable context, and platform portability.
+Both. Solo developers use it for memory and repeatable workflow. Teams get the larger benefit: shared standards, task boundaries, and reviewable context.
 
 </details>
 

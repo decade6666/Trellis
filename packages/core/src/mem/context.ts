@@ -1,17 +1,13 @@
 /**
- * Dialogue-window context extraction: resolve a session, optionally merge
- * sub-agent children, then select a token-budgeted window of turns around the
- * top hits.
+ * Dialogue-window context extraction: resolve a session, then select a
+ * token-budgeted window of turns around the top hits.
  */
 
 import {
-  buildChildIndex,
   extractDialogue,
   findSessionById,
-  listAll,
   MemSessionNotFoundError,
   resolveFilter,
-  WIDE_LIMIT,
 } from "./sessions.js";
 import type {
   DialogueRole,
@@ -117,7 +113,7 @@ export function readMemContext(
 ): MemContextResult {
   const f = resolveFilter(options.filter);
   const warnings: MemWarning[] = [];
-  const s = findSessionById(options.sessionId, f, warnings);
+  const s = findSessionById(options.sessionId, f);
   if (!s) throw new MemSessionNotFoundError(options.sessionId, warnings);
 
   const grep = typeof options.grep === "string" ? options.grep : undefined;
@@ -125,18 +121,7 @@ export function readMemContext(
   const around = options.around ?? 1;
   const maxChars = options.maxChars ?? 6000;
 
-  let turns: DialogueTurn[] = extractDialogue(s, warnings);
-  let mergedChildren = 0;
-  if (options.includeChildren === true) {
-    const all = listAll({ ...f, cwd: undefined, limit: WIDE_LIMIT }, warnings);
-    const childIndex = buildChildIndex(all);
-    const kids = childIndex.get(s.id) ?? [];
-    mergedChildren = kids.length;
-    for (const c of kids) {
-      turns = [...turns, ...extractDialogue(c, warnings)];
-    }
-  }
-
+  const turns = extractDialogue(s);
   const selected = selectContextTurns(turns, grep, nTurns, around, maxChars);
 
   return {
@@ -144,7 +129,6 @@ export function readMemContext(
     query: grep,
     totalTurns: turns.length,
     totalHitTurns: selected.totalHitTurns,
-    mergedChildren,
     budgetUsed: selected.budgetUsed,
     maxChars,
     turns: selected.turns,

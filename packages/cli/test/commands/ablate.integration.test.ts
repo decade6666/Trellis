@@ -79,7 +79,7 @@ describe("ablate()/restore() integration", () => {
 
   async function initialize(): Promise<void> {
     fs.writeFileSync(path.join(projectDir, "application.txt"), "unchanged\n");
-    await init({ yes: true, codex: true, claude: true, force: true });
+    await init({ yes: true, claude: true, force: true });
   }
 
   function projectFingerprint(): PathFingerprint {
@@ -96,7 +96,7 @@ describe("ablate()/restore() integration", () => {
     );
     fs.mkdirSync(path.dirname(sensitiveTask), { recursive: true });
     fs.writeFileSync(sensitiveTask, "user-authored recovery text\n");
-    const userNeighbor = path.join(projectDir, ".codex", "user-note.txt");
+    const userNeighbor = path.join(projectDir, ".claude", "user-note.txt");
     fs.writeFileSync(userNeighbor, "mine\n");
     fs.appendFileSync(path.join(projectDir, "AGENTS.md"), "\nUser footer\n");
     const before = projectFingerprint();
@@ -161,9 +161,14 @@ describe("ablate()/restore() integration", () => {
     await initialize();
     const before = projectFingerprint();
     await ablate({ yes: true });
-    const conflictPath = path.join(projectDir, ".codex", "hooks.json");
+    const conflictPath = path.join(
+      projectDir,
+      ".claude",
+      "hooks",
+      "session-start.py",
+    );
     fs.mkdirSync(path.dirname(conflictPath), { recursive: true });
-    fs.writeFileSync(conflictPath, '{"user":true}\n');
+    fs.writeFileSync(conflictPath, "# user content\n");
     const conflicted = projectFingerprint();
 
     await expect(restore({ yes: true })).rejects.toThrow(
@@ -172,7 +177,7 @@ describe("ablate()/restore() integration", () => {
     expect(projectFingerprint()).toEqual(conflicted);
     expect(fs.existsSync(path.join(projectDir, ".trellis"))).toBe(false);
 
-    fs.rmSync(conflictPath);
+    fs.rmSync(path.dirname(conflictPath), { recursive: true, force: true });
     await restore({ yes: true });
     expect(projectFingerprint()).toEqual(before);
   });
@@ -206,26 +211,26 @@ describe("ablate()/restore() integration", () => {
   it.skipIf(process.platform === "win32")(
     "#7 refuses parent-symlink traversal without touching the target",
     async () => {
-      await init({ yes: true, codex: true, force: true });
-      const originalCodex = path.join(projectDir, ".codex");
-      const externalCodex = fs.mkdtempSync(
+      await init({ yes: true, claude: true, force: true });
+      const originalClaude = path.join(projectDir, ".claude");
+      const externalClaude = fs.mkdtempSync(
         path.join(os.tmpdir(), "trellis-ablate-external-"),
       );
-      fs.cpSync(originalCodex, externalCodex, { recursive: true });
-      fs.rmSync(originalCodex, { recursive: true });
-      fs.symlinkSync(externalCodex, originalCodex);
-      const externalBefore = fingerprintPath(externalCodex);
+      fs.cpSync(originalClaude, externalClaude, { recursive: true });
+      fs.rmSync(originalClaude, { recursive: true });
+      fs.symlinkSync(externalClaude, originalClaude);
+      const externalBefore = fingerprintPath(externalClaude);
 
       try {
         await expect(ablate({ yes: true })).rejects.toThrow(
           /escapes project root/,
         );
-        expect(fingerprintPath(externalCodex)).toEqual(externalBefore);
+        expect(fingerprintPath(externalClaude)).toEqual(externalBefore);
         expect(
           fs.existsSync(getTransactionPaths(projectDir).transactionDir),
         ).toBe(false);
       } finally {
-        fs.rmSync(externalCodex, { recursive: true, force: true });
+        fs.rmSync(externalClaude, { recursive: true, force: true });
       }
     },
   );
@@ -264,12 +269,12 @@ describe("ablate()/restore() integration", () => {
   it.skipIf(process.platform === "win32")(
     "#10 apply failure rolls back exactly and removes the unused transaction",
     async () => {
-      await init({ yes: true, codex: true, force: true });
+      await init({ yes: true, claude: true, force: true });
       const blockedRelative = Object.keys(loadHashes(projectDir)).find(
-        (entry) => entry.startsWith(".codex/hooks/"),
+        (entry) => entry.startsWith(".claude/hooks/"),
       );
       if (!blockedRelative) {
-        throw new Error("Test fixture requires a managed Codex hook file");
+        throw new Error("Test fixture requires a managed Claude hook file");
       }
       const blockedParent = path.dirname(
         path.join(projectDir, ...blockedRelative.split("/")),
@@ -321,7 +326,7 @@ describe("ablate()/restore() integration", () => {
 
   it("#13 strict planner failures include recovery guidance", async () => {
     await initialize();
-    fs.writeFileSync(path.join(projectDir, ".codex", "hooks.json"), "{\n");
+    fs.writeFileSync(path.join(projectDir, ".claude", "settings.json"), "{\n");
 
     await expect(ablate({ yes: true })).rejects.toThrow(
       /Restore the managed file.*stale manifest entry/,

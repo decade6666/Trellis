@@ -29,10 +29,10 @@ All workflow scripts target **Python 3.9+** for cross-platform compatibility (ma
 │   ├── task_store.py     # Task CRUD (create, archive, set-branch, etc.)
 │   ├── task_context.py   # JSONL context management (add-context, validate, list-context)
 │   ├── task_queue.py     # Task queue CRUD
+│   ├── safe_commit.py    # Scoped `git add` for the current task
 │   ├── config.py         # Config reader (config.yaml, hooks)
 │   ├── trellis_config.py # Standalone .trellis/config.yaml reader (no task/repo deps)
-│   ├── workflow_phase.py # Extract Phase Index / step sections from .trellis/workflow.md (with platform filter)
-│   ├── cli_adapter.py    # Multi-platform CLI abstraction
+│   ├── workflow_phase.py # Extract Phase Index / step sections from .trellis/workflow.md (with marker filter)
 │   ├── git_context.py    # Entry shim → session_context + packages_context
 │   ├── session_context.py    # Session context generation (text/json/record)
 │   └── packages_context.py  # Package discovery and context
@@ -135,9 +135,9 @@ Three tiers:
 | Tier | Modules | Role |
 |------|---------|------|
 | **Foundation** | `io.py`, `log.py`, `git.py`, `paths.py` | Zero internal deps, used by everything |
-| **Domain** | `types.py`, `tasks.py`, `task_store.py`, `task_context.py`, `task_utils.py` | Task data model and operations |
-| **Infra** | `config.py`, `cli_adapter.py` | Platform abstraction and config |
-| **Context** | `session_context.py`, `packages_context.py`, `git_context.py` (shim) | Output generation |
+| **Domain** | `types.py`, `tasks.py`, `task_store.py`, `task_context.py`, `task_utils.py`, `safe_commit.py` | Task data model and operations |
+| **Infra** | `config.py`, `trellis_config.py` | Configuration reading |
+| **Context** | `session_context.py`, `packages_context.py`, `active_task.py`, `workflow_phase.py`, `git_context.py` (shim) | Session and workflow output generation |
 
 ### Entry Scripts (`*.py`)
 
@@ -269,8 +269,8 @@ The names below are placeholders for the pattern. The one live instance is
 `session_context.py:get_update_hint` — **public**, with two callers in
 different layers (`get_context.py` text mode and `shared-hooks/session-start.py`),
 and it takes an optional `context_key`. Its full contract, including how the
-result reaches the user, is in `platform-integration.md` → "SessionStart update
-reminder".
+result reaches the user, is in `platform-integration.md` → "SessionStart
+payload" → "Update reminder".
 
 #### 2. Signatures
 
@@ -544,65 +544,44 @@ All current-task consumers must use the active task resolver instead of reading
 `.trellis/.current-task` directly. The resolver is the single source of truth
 for session/window scoped task state:
 
-1. Derive a context key, in this order (`resolve_context_key`, `:468-509`):
+1. Derive a context key, in this order (`resolve_context_key`, `:250-286`):
    `TRELLIS_CONTEXT_ID`; then session / conversation / transcript ids from the
-   hook payload; then a platform-native session environment variable for the
-   detected platform; then a shell ticket for a matching AI-run `task.py`
-   command.
+   hook payload; then the platform-native session environment variable.
 2. Read `.trellis/.runtime/sessions/<session-key>.json`.
 3. If no context key or no session task is present, return no active task.
 4. If a session task exists but the task directory is stale, return stale
    session state.
 
-The env branch is the exception, not a peer alternative. **No researched
-platform exports a session id into a shell child** (2026-08-05 audit of all 21;
-`inject-shell-session-context.py:3-8`, `active_task.py:59-64`), so for most
-platforms the ticket — checked *last* — is the path that actually fires.
-
 | Function | Purpose |
 |----------|---------|
-| `resolve_context_key(platform_input, platform)` | Accepts `session_id` / `sessionId` / `sessionID`, Cursor `conversation_id`, and transcript path fallbacks |
-| `resolve_active_task(repo_root, platform_input, platform)` | Returns an `ActiveTask` with `task_path`, `source_type`, `context_key`, and `stale` |
+| `resolve_context_key(platform_input, platform, *, allow_environment_context)` | Accepts `session_id` / `sessionId` / `sessionID`, `conversation_id`, and transcript path fallbacks; optionally the env path |
+| `resolve_active_task(repo_root, platform_input, platform, *, allow_single_session_fallback, allow_environment_context)` | Returns an `ActiveTask` with `task_path`, `source_type`, `context_key`, and `stale` |
 | `set_active_task(...)` | Writes session runtime state when a context key exists; returns `None` without a context key |
 | `clear_active_task(...)` | Deletes the session file that supplied the resolved active task; returns no active task without a context key |
 
 `TRELLIS_CONTEXT_ID` is a context-key override for subprocesses. It is not a
 second task pointer and must never store a task path. A plain AI-run shell
 command cannot infer the current conversation/window unless the host process
-exports session identity in its environment or the command is launched with
-`TRELLIS_CONTEXT_ID`; without that identity, `task.py start` fails and explains
-how to provide a session runtime. For Claude Code, SessionStart receives
-`CLAUDE_ENV_FILE`; Trellis must append `export TRELLIS_CONTEXT_ID=<context-key>`
-there so later Bash tools inherit the same session identity. For OpenCode,
-`tool.execute.before` must prefix Bash commands with
-`TRELLIS_CONTEXT_ID` from plugin session identity when the command does not
-already set it, because OpenCode exports no session identity into a
-shell child at all. The prefix must match the host shell: use
-`export TRELLIS_CONTEXT_ID=<context-key>;` for POSIX shells and
-`$env:TRELLIS_CONTEXT_ID = '<context-key>';` for Windows PowerShell. Keep the
-assignment before the user's command so compound commands like
-`task.py start && task.py current` keep the same context for every command in
-the Bash invocation.
-Do not choose this prefix from OS alone. On Windows, Git Bash / MSYS2 still
-parse POSIX syntax, so OpenCode must treat `MSYSTEM`, `MINGW_PREFIX`,
-`OSTYPE=msys|mingw|cygwin`, `SHELL=...bash`, or `OPENCODE_GIT_BASH_PATH` as
-POSIX-shell signals and use the PowerShell prefix only when no such signal is
-present.
-`session-start.py` is not a reliable shell environment bridge on any platform.
-The general mechanism is the shell ticket — see "Shell-ticket bridge" below.
-For Pi Agent, the generated TypeScript extension must read the real session id
-from `ctx.sessionManager.getSessionId()` and mutate Bash tool calls in
-`tool_call` by prefixing `export TRELLIS_CONTEXT_ID=<context-key>;`. The Python
-resolver then sees the explicit `TRELLIS_CONTEXT_ID` override; Pi does not need
-a `.current-task` fallback or a Python hook directory.
+exports session identity or the command is launched with
+`TRELLIS_CONTEXT_ID`; without one, `task.py start` enters degraded mode and
+explains how to provide a session runtime.
+
+Claude Code SessionStart hooks can append exports to `CLAUDE_ENV_FILE`, and
+later Bash tool calls inherit them. `session-start.py` appends
+`export TRELLIS_CONTEXT_ID=<context-key>` there (deduped on the last matching
+line — see "`CLAUDE_ENV_FILE` append is deduped on the *last* matching export"
+below). That bridge covers Bash children of the same conversation. A shell that
+does not inherit the export — a different terminal, a session resumed without a
+fresh SessionStart — has no session identity, and `task.py` degrades rather than
+guessing a window.
 
 #### Scenario: Active Task Runtime Lifecycle
 
 ##### 1. Scope / Trigger
 
 - Trigger: any change to `task.py create/start/current/finish`, hook
-  current-task injection, statusline current-task display, plugin active-task
-  display, or platform session identity handling.
+  current-task injection, statusline current-task display, or session identity
+  handling.
 - Reason: current-task state is a cross-platform runtime contract. A direct
   `.current-task` read or an eager `.runtime` write can reintroduce multi-window
   task pollution.
@@ -634,14 +613,11 @@ a `.current-task` fallback or a Python hook directory.
   runtime state untouched.
 - `task.py create` without a context key creates the task and does not create
   `.trellis/.runtime/`.
-- `task.py create` creates `implement.jsonl` / `check.jsonl` only when the
-  repo has a platform configured that consumes those files. For `.codex/`,
-  this is gated by `get_codex_dispatch_mode()`: the default is
-  `codex.dispatch_mode: auto` (native `SubagentStart` context injection with
-  a child-side pull fallback), which seeds JSONL like every other sub-agent
-  platform. `sub-agent` is a backwards-compatible alias for `auto`. Setting
-  `codex.dispatch_mode: inline` opts out and loads context through skills
-  instead, so JSONL is not seeded.
+- `task.py create` creates `implement.jsonl` / `check.jsonl` only when a
+  sub-agent-capable install is present, detected by a `.claude/` directory at
+  the repo root (`_SUBAGENT_CONFIG_DIRS = (".claude",)` in `task_store.py`).
+  The files start empty; curation instructions go to the console, never into
+  them.
 - `task.py start` writes session-local state only when a context key is
   available. Otherwise it enters degraded mode: no session pointer is persisted,
   `.trellis/.current-task` is not written, and `task.json.status` may still move
@@ -652,26 +628,17 @@ a `.current-task` fallback or a Python hook directory.
 - Context filenames are derived from the resolved context key:
   - `TRELLIS_CONTEXT_ID=session-demo` -> `session-demo.json`
   - `CLAUDE_CODE_SESSION_ID=cc-a` -> `claude_cc-a.json`
-  - `CODEX_THREAD_ID=thread-a` -> `codex_thread-a.json`
-  - `CURSOR_CONVERSATION_ID=conv-a` -> `cursor_conv-a.json` (`_context_key`
-    ignores the session/conversation distinction; only `transcript` changes the
-    shape)
-  - OpenCode plugin `sessionID=oc-a` -> `opencode_oc-a.json` (via the plugin's
-    `TRELLIS_CONTEXT_ID` prefix — OpenCode has no env-table entry)
-  - shell ticket -> whatever key the writing hook computed, unchanged
+  - `conversation_id` from a hook payload -> `<platform>_<id>.json`
+    (`_context_key` treats session and conversation ids the same; only a
+    transcript path changes the shape)
   - transcript fallback -> `<platform>_transcript_<sha256-prefix>.json`
 
-  Only names that appear in `active_task.py`'s env tables, **for the platform
-  the resolver detected**, can produce a filename this way. Twelve names were
-  removed on 2026-08-05 as names no vendor ever set (`CODEX_SESSION_ID`,
-  `CURSOR_SESSION_ID`, `OPENCODE_RUN_ID`, `PI_SESSION_ID` … — the full list is
-  `PURGED_ENV_NAMES` in `regression.test.ts`) and resolve nothing for the
-  platform they were removed from. Platform scoping matters here:
-  `CLAUDE_SESSION_ID` was deleted from the **claude** entry but survives as
-  ZCode's second-choice fallback, so it still resolves in a zcode-detected
-  session — and yields `claude_<id>`, because `_CONTEXT_KEY_PLATFORM_ALIASES`
-  maps `zcode` → `claude` so both paths of a ZCode session land on one runtime
-  filename.
+  Only names that appear in `active_task.py`'s env tables can produce a
+  filename this way, and lookup is platform-scoped: `_iter_env_keys` narrows the
+  table to the detected platform before any name is read. The single surviving
+  session name is `CLAUDE_CODE_SESSION_ID`; `_ENV_PLATFORM_ALIASES` maps
+  `claude-code` to `claude` so a hook that names its host by id and a script
+  reading the environment land on one filename.
 - `TRELLIS_CONTEXT_ID` is already a complete context key. Do not prepend a
   platform name to it.
 - `task.py finish` deletes only the session file that supplied the resolved
@@ -734,8 +701,8 @@ a `.current-task` fallback or a Python hook directory.
 | `create` with context key, default mode | Task files exist; session runtime points at the new task; activation and source are printed; no `.current-task` |
 | `create --no-start` with context key | Task files exist; existing session runtime is unchanged; skip notice is printed; no `.current-task` |
 | `create` without context key | Task files exist; no `.runtime`; no `.current-task` |
-| `create` with `.codex/` and no `codex.dispatch_mode` override (default `auto`) | Task files exist; `implement.jsonl` and `check.jsonl` exist and are empty |
-| `create` with `.codex/` and `codex.dispatch_mode: inline` | Task files exist; no `implement.jsonl`; no `check.jsonl` |
+| `create` with a `.claude/` directory at the repo root | Task files exist; `implement.jsonl` and `check.jsonl` exist and are empty |
+| `create` without a `.claude/` directory | Task files exist; no `implement.jsonl`; no `check.jsonl` |
 | `start` without context key | Returns success in degraded mode; no `.runtime`; no `.current-task`; hints IDE/session identity or `TRELLIS_CONTEXT_ID` |
 | `start` with `TRELLIS_CONTEXT_ID` | Writes `.runtime/sessions/<key>.json`; does not require `.current-task` |
 | `current --source` with same context key | Prints `Source: session:<key>` |
@@ -771,12 +738,14 @@ a `.current-task` fallback or a Python hook directory.
 
 ##### 5. Good/Base/Bad Cases
 
-- Good: Cursor provides `conversation_id`; resolver writes
-  `cursor_<conversation-id>.json` and hook/plugin output includes the
-  session source (statuslines shorten it to `[session]`).
-- Good: a Codex shell has a new thread id while exactly one older session file
-  supplies the active task; `finish` reports `session-fallback:<old-key>` and
-  deletes that old file.
+- Good: Claude Code's `CLAUDE_CODE_SESSION_ID` reaches a script's environment
+  and the resolver writes `claude_<id>.json` while the hook reports the session
+  source (statuslines shorten it to `[session]`).
+- Good: a hook payload carries both `session_id` and `conversation_id`; the
+  session id wins and the filename is `<platform>_<id>.json`.
+- Good: a shell command inherits `TRELLIS_CONTEXT_ID` from the SessionStart
+  `CLAUDE_ENV_FILE` export, so `task.py start` writes the same window's session
+  file the hook reads on later turns.
 - Good: the exact session file is empty or malformed while another session
   exists; `finish` reports no current task and preserves both files because no
   unique active task was resolved.
@@ -799,8 +768,8 @@ a `.current-task` fallback or a Python hook directory.
   current-task state.
 - Regression tests for `start` without a context key degrading without creating
   `.current-task`.
-- Regression tests for `TRELLIS_CONTEXT_ID` and platform-native env keys.
-- Hook/statusline/plugin tests proving the resolver source is surfaced.
+- Regression tests for `TRELLIS_CONTEXT_ID` and `CLAUDE_CODE_SESSION_ID`.
+- Hook/statusline tests proving the resolver source is surfaced.
 - Stale session tests proving no `.current-task` fallback occurs when the session task
   path is stale.
 - Finish regression tests for exact-match deletion, sole-fallback deletion,
@@ -851,162 +820,30 @@ if previous.context_key:
 
 Deletion ownership follows the resolver result and never guesses another file.
 
-#### Shell-ticket bridge
-
-##### 1. Scope / Trigger
-
-Cross-layer contract: session identity has to cross from a hook process (which
-has it) into a shell child (which does not). This is now the primary identity
-path for seven platforms, and it was written down nowhere as a general rule —
-only as "what Cursor does".
-
-The premise, from a 2026-08-05 audit of all 21 platforms: **no researched
-platform exports a session id into its shell tool's child process, but every
-hook-capable one puts that id on hook stdin.** So the hook that fires just
-before a shell command writes a ticket, and `task.py` reads it back.
-
-##### 2. Signatures
-
-```python
-# templates/shared-hooks/inject-shell-session-context.py — the writer
-def _pending_shell_command(hook_input: dict) -> tuple[str, dict | None]
-def _host_platform_name() -> str | None
-def _extract_task_subcommands(command: str) -> list[dict[str, str]]
-
-# common/active_task.py — the reader
-def _lookup_shell_ticket_context_key() -> str | None   # :438
-```
-
-Ticket path: `.trellis/.runtime/shell-tickets/<epoch-ms>-<sha256-16>.json`.
-
-##### 3. Contracts
-
-**Registration.** `inject-shell-session-context.py` is registered on whichever
-pre-shell event the host publishes: Cursor's `beforeShellExecution`,
-Claude-shaped `PreToolUse`, Gemini's `BeforeTool`. `_pending_shell_command` is
-the only place that knows about payload variation — it reads `command` at the
-top level (shell-execution shape) or `tool_input.command` / `toolInput.command`
-(tool-call shape). It is an ordered fallback, not a platform switch; a fourth
-shape extends the same function.
-
-**Response envelope.** A shell-execution host gets `{"permission": "allow"}` back
-so Cursor does not re-prompt for a command Trellis itself asked for. Tool-call
-hosts read a different response schema and get no answer at all, rather than a
-key they would have to ignore.
-
-**The context key comes from the install directory, not a platform table.**
-`_host_platform_name()` returns the deepest dotted path segment of `sys.argv[0]`
-(`.cursor/hooks/` → `cursor`, `.factory/hooks/` → `factory`). This matters more
-than it looks: the ticket's context key must equal the one that platform's
-*other* hooks compute. Get it wrong and `task.py start` writes a session file no
-later hook ever reads — which half-works behind the single-session fallback and
-breaks silently the moment a second window is open.
-
-**Ticket payload** — `platform`, `context_key`, `conversation_id`, `session_id`,
-`generation_id`, `cwd`, `command`, `subcommands`, `created_at_epoch`,
-`expires_at_epoch`. The `platform` field is debugging metadata **only**; gating
-acceptance on it is exactly what kept this bridge invisible to every platform
-but Cursor.
-
-**Four acceptance conditions**, all required (`_matching_ticket_context_key`):
-
-1. Fresh — within `SHELL_TICKET_TTL_SECONDS` (30 s).
-2. Written for this repo — the ticket's `cwd` resolves inside `repo_root`.
-3. The `task.py` subcommand now running matches one the ticket recorded (only
-   `start` / `current` / `finish` are ticketed at all).
-4. **Exactly one** matching context key across all ticket dirs. Two concurrent
-   windows therefore both degrade rather than one inheriting the other's
-   pointer.
-
-**Ordering.** The ticket is checked **last**, after the env tables, and is not
-gated on platform name (`active_task.py:505-508`). A platform that genuinely
-exports identity into the shell outranks a ticket written on its behalf.
-
-**Two directories are read, one is written.** `shell-tickets/` is current;
-`cursor-shell/` is the pre-0.6.13 name from when the bridge was Cursor-only. It
-is still read so a command already in flight across an upgrade does not
-silently degrade, and it is never written. There is nothing to migrate —
-tickets are 30-second ephemera, so the old directory ages out by itself; the
-cost is a glob on a directory that is normally absent, and the alternative
-(ignore it) would land its one lost command on the platform this already worked
-for.
-
-##### 4. Validation & Error Matrix
-
-| Condition | Behavior |
-| --- | --- |
-| `TRELLIS_HOOKS=0` or `TRELLIS_DISABLE_HOOKS=1` | Hook exits 0, writes nothing |
-| stdin is not JSON, or not an object | Treated as `{}`; no command found; no-op |
-| Payload has no recognizable command | `("", None)` → `main()` no-ops |
-| Command contains no `task.py start/current/finish` | No ticket written |
-| `shlex.split` raises on an unbalanced quote | No subcommands → no ticket |
-| Hook payload carries no session/conversation/transcript id | No context key → no ticket |
-| Ticket older than 30 s | Rejected on read; also unlinked by the next write's sweep |
-| Ticket `cwd` outside this repo | Rejected |
-| Subcommand mismatch | Rejected |
-| Two or more distinct fresh context keys match | **All** rejected — degrade, never guess |
-
-##### 5. Good / Base / Bad Cases
-
-- **Good** — one Cursor window, AI runs `python3 .trellis/scripts/task.py start .trellis/tasks/x`. `beforeShellExecution` writes a ticket keyed `cursor_<conversation-id>`; `task.py` finds exactly one and writes `cursor_<conversation-id>.json`. Every later hook in that conversation reads the same file.
-- **Base** — the platform has a real session env var (Codex `CODEX_THREAD_ID`). The env branch wins before the ticket is ever consulted; the ticket, if written, simply expires.
-- **Bad** — two windows on the same repo both about to run `task.py current`. Two fresh keys match, the resolver returns `None`, and both degrade. That is the designed outcome: a wrong pointer is worse than no pointer.
-
-##### 6. Tests Required
-
-- Ticket accepted: assert the resolved context key equals the one the hook computed, not merely that *a* key resolved.
-- Each rejection condition separately — stale, wrong repo, wrong subcommand, two-candidates. Assertion point is `resolve_context_key() is None`, plus the absence of a session file.
-- Payload-shape coverage: top-level `command` and both `tool_input` casings, asserting the response envelope differs (`{"permission": "allow"}` vs nothing).
-- `_host_platform_name` against an argv under `.cursor/hooks/` and under `.factory/hooks/` — the value ends up in the runtime filename, so it is user-visible.
-- Legacy `cursor-shell/` still read.
-
-##### 7. Wrong vs Correct
-
-###### Wrong
-
-```python
-if ticket.get("platform") != platform_name:
-    continue          # gate on who wrote it
-```
-
-This is what made the bridge Cursor-only. A ticket's provenance says nothing about whether it describes *this* command.
-
-###### Correct
-
-```python
-if not _ticket_is_fresh(ticket, ticket_path, now): return None
-if not _ticket_cwd_matches_repo(ticket, repo_root): return None
-if not _pending_ticket_matches_args(ticket, repo_root): return None
-return _string_value(ticket.get("context_key"))
-```
-
-Accept a ticket on its merits — fresh, right repo, right subcommand — and let the "exactly one" rule handle ambiguity.
-
 #### Session env var names carry their provenance
 
 ##### 1. Scope / Trigger
 
-Env wiring: `active_task.py`'s three env tables are the only place Trellis
-claims a vendor sets a particular variable. On 2026-08-05 an audit of all 21
-platforms deleted **12 of the 21 declared names** — none had ever existed on any
-platform. They had been pattern-guessed from a `<PLATFORM>_SESSION_ID` shape no
-vendor agreed to, and the uniformity of the table was their only "evidence".
+Env wiring: `active_task.py`'s env table is the only place Trellis claims a
+vendor sets a particular variable. A 2026-08-05 audit of the platforms then
+supported deleted 12 of 21 declared names — none had ever existed anywhere. They
+had been pattern-guessed from a `<PLATFORM>_SESSION_ID` shape no vendor agreed
+to, and the uniformity of the table was their only "evidence".
 
-The rule that came out of it currently lives as a code comment
-(`active_task.py:59-64`). It is written here so it survives the next person who
-adds a platform from the spec rather than from the code.
+Each surviving entry carries that record beside it in the table
+(`active_task.py:35-37` for the one name). The rule is written here so it
+survives the next person who adds a name from the spec rather than from the
+code.
 
 ##### 2. Signatures
 
 ```python
-_ENV_SESSION_KEYS:      tuple[tuple[str, tuple[str, ...]], ...]   # :66
-_ENV_CONVERSATION_KEYS: tuple[tuple[str, tuple[str, ...]], ...]   # :111
-_ENV_TRANSCRIPT_KEYS:   tuple[tuple[str, tuple[str, ...]], ...]   # :120
+_ENV_SESSION_KEYS: tuple[tuple[str, tuple[str, ...]], ...]
 ```
 
 Each entry is `(platform_name, (env_var, ...))`. Lookup is platform-scoped —
-`_iter_env_keys` filters by the detected platform, which is why ZCode may list
-`CLAUDE_CODE_SESSION_ID` without colliding with the claude entry.
+`_iter_env_keys` filters by the detected platform before any name is read, so a
+name in the table cannot fire for a host it does not belong to.
 
 ##### 3. Contracts
 
@@ -1021,52 +858,62 @@ grades:
 | unchecked | Never researched | Say so explicitly |
 
 - **Do not add a name by analogy with a neighbour.** Table uniformity is not evidence.
-- **A platform with no verified name belongs in no table.** It resolves through `TRELLIS_CONTEXT_ID` or its hook/plugin bridge, and that is a working configuration — Grok, Kimi, OpenCode and Pi all live there.
-- **Do not delete an UNVERIFIED name to tidy up.** Absence of evidence is not evidence of absence, and removing a live name breaks that platform silently. Either run the probe or leave it.
-- `_ENV_TRANSCRIPT_KEYS` is the *unchecked* table. The 2026-08-05 audit covered the session table only, so do not infer its entries are real **or** fake from that work.
+- **An unverified name belongs in no table.** It resolves through
+  `TRELLIS_CONTEXT_ID` instead, and that is a working configuration.
+- **Do not delete an UNVERIFIED name to tidy up.** Absence of evidence is not
+  evidence of absence, and removing a live name breaks that host silently.
+  Either run the probe or leave it.
+- **A table of one is the correct size here.** Adding a second entry is a claim
+  about a vendor that must clear the verification bar above, not a symmetry
+  fix.
+
+The current table has one entry: `("claude", ("CLAUDE_CODE_SESSION_ID",))`,
+verified in a live Claude Code 2.1.221 bash child and explicitly noted as absent
+from the vendor's published env-var docs. `CLAUDE_SESSION_ID` was removed after
+being verified absent from that same environment.
 
 ##### 4. Validation & Error Matrix
 
 | Condition | Result |
 | --- | --- |
-| Name is set and platform matches | Context key `{platform}_{sanitized-value}` |
+| Name is set and platform matches | Context key `<platform>_<sanitized-value>` |
 | Name is set but platform does not match | Ignored — `_iter_env_keys` never yields the entry |
-| Name is unset or whitespace | Falls through to the next name, then the next table, then the shell ticket |
-| Name was never real (the removed twelve) | Resolves nothing; the platform degrades with "Session identity not available" |
-
-`regression.test.ts` `PURGED_ENV_NAMES` locks the twelve deleted pairs: setting
-any of them must resolve **no** context key for its platform.
+| Name is unset or whitespace | No context key from the environment; the caller degrades |
+| Name was never real | Resolves nothing; the session degrades with an identity hint |
 
 ##### 5. Good / Base / Bad Cases
 
-- **Good** — Snow. `sessionIdentityEnv.ts` exports `SNOW_SESSION_ID` into hook, terminal and sub-agent children, and names Trellis in its source header. Verified by reading the vendor's source; the comment says so.
-- **Base** — Kiro. `KIRO_SESSION_ID` is absent from the official docs, but three independent third-party tools key agent detection on it. Kept, marked UNVERIFIED, with the settling probe written down (`env | grep KIRO` from a Kiro shell-tool call).
-- **Bad** — the removed `PI_SESSION_ID` / `PI_SESSIONID`. Pi builds its bash env as `{...process.env, PATH}` only; no `PI_*` session var exists anywhere. The entry looked like the others and worked never.
+- **Good** — the Claude entry: observed first-hand, with the date, version, and
+  the fact that it is undocumented recorded next to it.
+- **Base** — a name that is plausible but unconfirmed stays out of the table and
+  the host resolves through `TRELLIS_CONTEXT_ID`.
+- **Bad** — a name added because its neighbours have one. The removed 12 are the
+  worked example: they looked uniform and worked never.
 
 ##### 6. Tests Required
 
-- One assertion per purged name: it resolves no context key for its platform. Assertion point is the resolver output, not the table contents.
-- For each surviving name, a positive case producing the expected runtime filename.
-- Platform scoping: the ZCode entry must not fire in a claude-detected session and vice versa.
+- For the surviving name, a positive case producing the expected runtime
+  filename.
+- Platform scoping: an entry must not fire outside its platform.
+- A name that is not in the table resolves no context key.
 
 ##### 7. Wrong vs Correct
 
 ###### Wrong
 
 ```python
-("trae", ("TRAE_SESSION_ID",)),   # every other platform has one
+("helper", ("HELPER_SESSION_ID",)),   # every other platform has one
 ```
 
 ###### Correct
 
 ```python
-# UNVERIFIED (2026-08-05): absent from docs.trae.cn's hook reference; hooks get
-# TRAE_PROJECT_DIR, CLAUDE_PROJECT_DIR and TRAE_ENV_FILE. To settle: run
-# `env | grep TRAE` from a Trae shell-tool call.
+# UNVERIFIED: absent from the vendor's hook reference. To settle: run
+# `env | grep HELPER` from a shell-tool call inside the host.
 ```
 
-— or, as actually happened here, no entry at all. Trae resolves through its
-shell ticket.
+— or, more usually, no entry at all: the host resolves through
+`TRELLIS_CONTEXT_ID`.
 
 #### `CLAUDE_ENV_FILE` append is deduped on the *last* matching export
 
@@ -1083,7 +930,7 @@ command.
 
 ```python
 # templates/shared-hooks/session-start.py
-def _last_context_key_export(env_file: str) -> str | None   # :302
+def _last_context_key_export(env_file: str) -> str | None   # :257
 ```
 
 ##### 3. Contracts
@@ -1309,18 +1156,22 @@ immediately after the module docstring.
 **Why it matters**: The `{{PYTHON_CMD}}` placeholder resolves to `python` on
 Windows and `python3` on macOS/Linux. `trellis init` probes that same
 platform-selected command and soft-warns if it resolves to Python < 3.9, while
-hooks are invoked by the host AI CLI (Claude Code, Cursor, enterprise-forked CC
-distributions, etc.) in a subprocess whose **PATH may differ from the user's
-shell PATH**. Concrete failure mode observed in the field:
+hooks are invoked by Claude Code (and by enterprise-forked distributions of it)
+in a subprocess whose **PATH may differ from the user's shell PATH**. Concrete
+failure mode observed in the field:
 
 - User's terminal `python3 --version` → 3.11.12 (homebrew / pyenv)
-- The AI CLI's hook subprocess inherits a minimal PATH (no `/opt/homebrew/bin`), so `python3` resolves to `/usr/bin/python3` → macOS system 3.9
+- The hook subprocess inherits a minimal PATH (no `/opt/homebrew/bin`), so `python3` resolves to `/usr/bin/python3` → macOS system 3.9
 - `def f(x: str | None)` evaluates `str | None` at def-time on 3.9 → `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'`
 - Hook crashes silently; user sees `SessionStart hook error` in debug log with no actionable hint
 
 `from __future__ import annotations` makes all annotations lazy strings (PEP 563), so PEP 604 syntax in annotations works on Python 3.7+. Runtime union usage (e.g. `isinstance(x, int | str)`) is **not** rescued by this import — avoid it in distributed templates.
 
-**Real-world incident**: `shared-hooks/session-start.py` and `shared-hooks/inject-subagent-context.py` lacked this import while `statusline.py` and the copilot/codex copies had it. The inconsistency went undetected until a user on an enterprise-forked Claude Code distribution hit the PEP 604 crash on SessionStart. Fix commit: `7e58432` (2026-04).
+**Real-world incident**: `shared-hooks/session-start.py` and
+`shared-hooks/inject-subagent-context.py` lacked this import while
+`statusline.py` had it. The inconsistency went undetected until a user on an
+enterprise-forked Claude Code distribution hit the PEP 604 crash on
+SessionStart. Fix commit: `7e58432` (2026-04).
 
 #### DO
 
@@ -2344,13 +2195,8 @@ break silently.
 
 Two near-misses worth remembering:
 
-- `codex.dispatch_mode` originally had its own ad-hoc YAML reader. A
+- A retired `dispatch_mode` key originally had its own ad-hoc YAML reader. A
   `# default` comment on the user's config silently broke dispatch routing.
-- `task.py create` must read `codex.dispatch_mode` through
-  `get_codex_dispatch_mode()` before deciding whether `.codex/` should seed
-  `implement.jsonl` / `check.jsonl`. A missing key defaults to `auto`;
-  an invalid explicit value falls back to `inline` (with a stderr warning),
-  not `auto`.
 - `session_auto_commit` (0.5.11) almost shipped with a one-line
   `config.get(...).strip()` reader before being routed through
   `get_session_auto_commit`.

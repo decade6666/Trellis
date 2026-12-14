@@ -13,7 +13,7 @@ integration via env wiring and storage layout).
 |---------|------------------------------------|
 | New top-level `channel` command tree (14 subcommands) | New CLI surface — signatures must be locked |
 | Event-stream protocol (events.jsonl, fixed kind taxonomy) | Cross-component contract: workers, supervisor, CLI all parse the same payloads |
-| Per-worker subprocess supervision (claude / codex) | Infra integration: process lifecycle + signal handling |
+| Per-worker subprocess supervision (claude) | Infra integration: process lifecycle + signal handling |
 | Disk layout migration (legacy flat → project buckets) | Infra: irreversible filesystem move + cross-tool path conventions (claude code parity) |
 | Worker provider plugin (`WorkerAdapter`) | Extension contract: future providers depend on shape stability |
 | Env wiring (`TRELLIS_CHANNEL_ROOT/PROJECT/AS`) | Cross-process configuration |
@@ -67,15 +67,11 @@ trellis channel create <name> [opts]
 trellis channel spawn <name> [opts]
   --scope <scope>        : project | global
   --agent <name>         : load .trellis/agents/<name>.md (sets provider / as / system prompt)
-  --provider <p>         : claude | codex (overrides agent)
+  --provider <p>         : claude (overrides agent)
   --as <worker-name>     : worker identifier (default = agent name)
   --cwd <path>           : worker cwd (default process.cwd())
   --model <id>           : model override
-  --resume <id>          : resume an existing session/thread id
-  --sandbox <mode>       : codex-only: read-only | workspace-write | danger-full-access
-                           (default workspace-write; overrides thread/start sandbox
-                           to match the user's main-session Codex permissions; ignored
-                           for other providers; invalid value throws before spawn)
+  --resume <id>          : resume an existing session id
   --timeout <duration>   : auto-kill after duration (e.g. "30m", "1h", "7200s")
                            — no default; opt-in hard cutoff
   --warn-before <duration>: emit `supervisor_warning` before timeout
@@ -318,10 +314,9 @@ formatThreadList(states): string[]
 
 // adapters/index.ts
 interface WorkerAdapter {
-  readonly provider: Provider;                              // "claude" | "codex"
+  readonly provider: Provider;                              // "claude"
   buildArgs(view: SupervisorView): string[];                // CLI args for spawn()
   createCtx(): AdapterCtx;                                  // per-worker state
-  handshake?(args: {child, ctx, view}): Promise<void>;      // optional pre-traffic init
   isReady(ctx: AdapterCtx): boolean;                        // safe to forward inbox now?
   parseLine(line: string, ctx: AdapterCtx): ParseResult;    // stdout line → events + side effects
   encodeUserMessage(text: string, ctx: AdapterCtx): string;
@@ -361,7 +356,7 @@ type ChannelEventKind = "create" | "join" | "leave" | "message" | "thread" | "co
 | Kind | Required (beyond base) | Optional | Producer |
 |------|------------------------|----------|----------|
 | `create` | `cwd: string`, `scope: "project"\|"global"`, `type: "chat"\|"forum"` | `task: string`, `project: string`, `labels: string[]`, `description: string`, `context: ContextEntry[]`, `ephemeral: true`, `origin: "cli"`, `meta: object` | CLI |
-| `spawned` | `as: string`, `provider: "claude"\|"codex"`, `pid: number` | `agent: string`, `files: string[]`, `manifests: string[]`, `inboxPolicy: "explicitOnly"\|"broadcastAndExplicit"` | supervisor / core `spawnWorker` |
+| `spawned` | `as: string`, `provider: "claude"`, `pid: number` | `agent: string`, `files: string[]`, `manifests: string[]`, `inboxPolicy: "explicitOnly"\|"broadcastAndExplicit"` | supervisor / core `spawnWorker` |
 | `message` | `text: string` | `to: string \| string[]` | any |
 | `thread` | `action: ThreadAction`, `thread: string` | `title`, `text`, `description`, `status`, `labels`, `assignees`, `summary`, `context`, `newThread` | CLI / agents |
 | `context` | `target: "channel"\|"thread"`, `action: "add"\|"delete"`, `context: ContextEntry[]` | `thread` when `target="thread"` | CLI / agents |
@@ -688,118 +683,6 @@ if (
 }
 ```
 
-### Codex progress stream metadata
-
-#### 1. Scope / Trigger
-
-- Trigger: `packages/cli/src/commands/channel/adapters/codex.ts` converts
-  Codex `app-server` JSON-RPC notifications into channel `progress` events.
-- This is a cross-layer event contract: the worker adapter writes
-  `events.jsonl`, `messages --raw` exposes the payload, and downstream UI/SDK
-  consumers replay streamed text from the same fields.
-- Codex can emit more than one `agentMessage` stream in a turn. Treating all
-  `item/agentMessage/delta` payloads as one untyped `text_delta` stream makes
-  interleaved commentary/final-output tokens unrecoverable.
-
-#### 2. Signatures
-
-```ts
-type CodexProgressDeltaDetail = {
-  kind: "output" | "commentary" | "reasoning";
-  text_delta: string;          // backward-compatible streamed token/chunk
-  stream_id?: string;          // Codex params.itemId when present
-  phase?: string;              // Codex item.phase when known
-};
-
-type CodexItemMeta = {
-  type?: string;               // item.type from item/started or item/completed
-  phase?: string;              // item.phase from item/started or item/completed
-};
-```
-
-Adapter state:
-
-```ts
-interface CodexCtx {
-  pending: Map<number, "initialize" | "thread/start" | "turn/start" | "other">;
-  items: Map<string, CodexItemMeta>;
-  threadId?: string;
-  nextId: number;
-}
-```
-
-#### 3. Contracts
-
-| Codex input | Required adapter behavior |
-|-------------|---------------------------|
-| `item/started` with `item.id` | Store `item.id -> {type, phase}` in `ctx.items`; do not emit an event for plain `agentMessage`, `reasoning`, `plan`, or prompt scaffolding items. |
-| `item/completed` with `item.id` | Refresh `ctx.items` before projecting completed events, so later deltas for the same id still have metadata. |
-| `item/agentMessage/delta` with `params.delta` or `params.text` | Emit one `progress` event with `detail.text_delta` unchanged. |
-| `item/agentMessage/delta` with `params.itemId` | Add `detail.stream_id = params.itemId`. |
-| Known `phase:"commentary"` | Add `detail.kind = "commentary"` and `detail.phase = "commentary"`. |
-| Known `phase:"final_answer"` or unknown phase on `agentMessage` | Add `detail.kind = "output"`; add `detail.phase` only when known. |
-| Known `type:"reasoning"` | Add `detail.kind = "reasoning"`. |
-| Completed `agentMessage` with `phase:"commentary"` | Continue projecting it as `progress.detail.kind = "commentary"` with summarized `text_delta`. |
-| Completed `agentMessage` with `phase:"final_answer"` or no phase | Continue projecting it as `kind:"message"`; this remains the canonical completed assistant answer. |
-
-Consumer contract:
-
-- Group streamed Codex deltas by `detail.stream_id` when present.
-- Use `detail.kind` for lane routing (`output`, `commentary`, `reasoning`).
-- Keep `kind:"message"` as the durable completed assistant answer; streamed
-  deltas are activity/progress, not the authoritative final body.
-
-#### 4. Validation & Error Matrix
-
-| Condition | Behavior |
-|-----------|----------|
-| Delta event has no `delta` and no `text` | Emit no event. |
-| Delta event has `itemId` but no remembered metadata | Emit `detail.kind = "output"`, keep `detail.stream_id`, keep `detail.text_delta`. |
-| Delta event has inline `params.item` | Record that item metadata before classification. |
-| `item.id` is missing or not a string | Do not write to `ctx.items`; continue normal event projection. |
-| Unknown `item.type` / unknown `phase` | Do not throw; default streamed delta kind to `output`. |
-| Multiple streams interleave in one turn | Do not buffer/reorder globally; preserve event order and make streams separable through `stream_id`. |
-
-#### 5. Good/Base/Bad Cases
-
-- Good: `item/started(agentMessage id=msg_final phase=final_answer)` followed
-  by `item/agentMessage/delta(itemId=msg_final)` emits
-  `{kind:"output", stream_id:"msg_final", phase:"final_answer", text_delta}`.
-- Base: `item/agentMessage/delta(itemId=msg_unknown)` without prior metadata
-  emits `{kind:"output", stream_id:"msg_unknown", text_delta}`.
-- Bad: two Codex streams write only `{text_delta}`; replay consumers concatenate
-  both streams into unreadable text and cannot reconstruct either lane.
-
-#### 6. Tests Required
-
-- Unit: `parseCodexLine` records `item/started` metadata and classifies a
-  commentary delta as `detail.kind = "commentary"`.
-- Unit: interleaved final/commentary streams produce different
-  `detail.stream_id` values and route to `output` vs `commentary`.
-- Unit: unknown `itemId` preserves `detail.text_delta` and adds fallback
-  `detail.kind = "output"` plus `detail.stream_id`.
-- Integration or fixture: recorded Codex trace with interleaved deltas can be
-  replayed without consumers treating the whole turn as one mono stream.
-
-#### 7. Wrong vs Correct
-
-**Wrong** (loses stream identity):
-
-```ts
-return {
-  events: [{ kind: "progress", payload: { detail: { text_delta: delta } } }],
-};
-```
-
-**Correct** (old field preserved, new fields make streams separable):
-
-```ts
-const detail: Record<string, unknown> = { kind, text_delta: delta };
-if (itemId) detail.stream_id = itemId;
-if (meta?.phase) detail.phase = meta.phase;
-return { events: [{ kind: "progress", payload: { detail } }] };
-```
-
 **Channel type semantics**:
 - `chat` is the default and remains timeline-first.
 - `forum` is thread-list-first (a topic area whose threads are individual topics): `messages <channel>` pretty output starts with a reduced thread list unless event filters are set; `messages --raw` always prints one event per JSONL line.
@@ -887,7 +770,6 @@ Legacy event logs may still contain `linkedContext`; readers normalize it to
         ├── <worker>.config          # serialized SupervisorConfig JSON
         ├── <worker>.log             # raw worker stdout+stderr
         ├── <worker>.session-id      # claude resume key (persists across cleanup)
-        ├── <worker>.thread-id       # codex resume key (persists across cleanup)
         ├── <worker>.inbox-cursor    # last seq forwarded to worker stdin (persists)
         ├── <worker>.shutdown-reason # one-shot external shutdown reason sidecar
         ├── <worker>.reservation     # pre-spawn budget reservation sidecar
@@ -903,7 +785,7 @@ Legacy event logs may still contain `linkedContext`; readers normalize it to
 **Cleanup contract** (`cleanup(channel, worker)` in supervisor.ts):
 - ALWAYS removes: `pid`, `worker-pid`, `config`, `spawnlock`,
   `shutdown-reason`, `reservation`
-- NEVER removes: `log`, `session-id`, `thread-id`, `inbox-cursor`, `events.jsonl`, `.seq`
+- NEVER removes: `log`, `session-id`, `inbox-cursor`, `events.jsonl`, `.seq`
 
 `channel rm` deletes the entire channel directory; the cleanup contract above
 only applies to per-worker supervisor cleanup.
@@ -938,7 +820,7 @@ only applies to per-worker supervisor cleanup.
 | `spawn` with no `--provider` and no `--agent` providing it | throw `"Missing --provider (and the agent definition has no \`provider:\` frontmatter)"` |
 | `spawn` with no `--as` and no `--agent` providing fallback name | throw `"Missing --as (no agent name to fall back to)"` |
 | `spawn` and worker name already has a live pid | throw `"Worker '<as>' is already running in channel '<name>' (pid <N>)"` |
-| `spawn` and `--provider` not in REGISTRY | exit 1, stderr `"--provider must be one of: claude, codex"` |
+| `spawn` and `--provider` not in REGISTRY | exit 1, stderr `"--provider must be one of: claude"` |
 | `send` with none of `--stdin`/`--text-file`/`[text]` | throw (missing body) |
 | `send`/`spawn`/`wait`/`messages`/`kill`/`rm` with channel in both project and global scopes but no `--scope` | throw `"Channel '<name>' exists in global and project scopes. Use --scope global or --scope project."` before writing |
 | `post` against a `chat` channel | throw `"Channel '<name>' is type 'chat'. 'post' requires a forum channel."` |
@@ -960,7 +842,6 @@ only applies to per-worker supervisor cleanup.
 | `child.on("error")` before `child.once("spawn")` (ENOENT etc.) | emit ONE `error{message:"worker spawn failed: ..."}`, run `cleanup()`, `process.exit(1)` — NO `spawned` event |
 | Duplicate `child.on("error")` fire after spawn-fail handled | guard with `if (spawnFailed) return` — no double event |
 | Post-spawn `error` (worker died after start) | `await appendEvent({kind:"error", message})` THEN `await shutdown.request("SIGTERM", "crash")` — ordering enforced via async IIFE |
-| Adapter handshake throws | `await appendEvent({kind:"error", detail:{source:"handshake"}, message})` THEN `shutdown.request("SIGTERM", "crash")` |
 | Shutdown requested during `await spawnSettled` | after settle, check `shutdown.isShuttingDown()` — if true, `await shutdown.awaitFinalize()` and return (no `spawned` event written) |
 | `child.on("exit")` and adapter never emitted done/error | `finalizeOnExit` synthesises `done{synthesized:true, exit_code:0}` (code=0) or `error{synthesized:true, exit_code, exit_signal}` (otherwise). `by` = worker name (NOT `supervisor:<worker>`) so `wait --from <worker>` wakes. |
 | `child.on("exit")` and shutdown was requested | NO synthesis (`killed` event already serves as terminal). `finalizeOnExit` only `await killedPromise` then exits. |
@@ -989,7 +870,7 @@ only applies to per-worker supervisor cleanup.
 
 **Good** (typical short task):
 ```bash
-$ TRELLIS_CHANNEL_ROOT=/tmp/test trellis channel run --provider codex --message "say hi in 3 words"
+$ TRELLIS_CHANNEL_ROOT=/tmp/test trellis channel run --provider claude --message "say hi in 3 words"
 Hi, glad you're here.
 $ echo $?
 0
@@ -1024,20 +905,20 @@ $ echo $?
 **Good**:
 ```bash
 trellis channel create cr-feature --ephemeral
-trellis channel spawn cr-feature --agent check
-trellis channel spawn cr-feature --agent check --provider codex --as check-cx
-trellis channel send cr-feature --as main --to check --text-file brief.md
-trellis channel send cr-feature --as main --to check-cx --text-file brief.md
-trellis channel wait cr-feature --as main --kind done --from check,check-cx --all --timeout 15m
+trellis channel spawn cr-feature --agent check --as check-a
+trellis channel spawn cr-feature --agent check --as check-b
+trellis channel send cr-feature --as main --to check-a --text-file brief.md
+trellis channel send cr-feature --as main --to check-b --text-file brief.md
+trellis channel wait cr-feature --as main --kind done --from check-a,check-b --all --timeout 15m
 # stdout: two done event JSON lines (one per worker)
 # exit 0 (both finished)
 ```
 
 **Bad** (one worker times out):
 ```bash
-trellis channel wait cr-feature --as main --kind done --from check,check-cx --all --timeout 30s
-# stdout: only `done` from check (if any)
-# stderr: "timeout: still waiting on check-cx"
+trellis channel wait cr-feature --as main --kind done --from check-a,check-b --all --timeout 30s
+# stdout: only `done` from check-a (if any)
+# stderr: "timeout: still waiting on check-b"
 # exit 124
 ```
 
@@ -1125,8 +1006,7 @@ trellis channel send trellis-issue --scope global --as main --thread forum-mode 
 | `watchEvents` modes | integration | (a) default reads from EOF, (b) `fromStart:true` reads from byte 0, (c) `sinceSeq:N` skips events with seq ≤ N |
 | `matchesFilter` `to` semantics | unit | (a) event with no `to` passes when filter.to set (broadcast OK), (b) event with `to=X` only passes filter.to=X, (c) `filter.to="exclusive"` requires explicit `to` |
 | Spawn-fail path (ENOENT) | e2e | `PATH=/no/claude trellis channel spawn ...` → events.jsonl has ONE error event, no spawned, no killed; supervisor exited; pid file removed |
-| Happy turn (claude / codex) | e2e | spawn → send "hi" → wait done; assert events sequence is `create → spawned → message(to) → ...progress... → message(by:worker) → done` with no synthesised events |
-| Codex streamed delta metadata | unit/fixture | `parseCodexLine` stores `item/started` metadata; deltas keep `text_delta`, add `kind`, add `stream_id` from `itemId`, and route interleaved `final_answer` / `commentary` streams into different lanes |
+| Happy turn (claude) | e2e | spawn → send "hi" → wait done; assert events sequence is `create → spawned → message(to) → ...progress... → message(by:worker) → done` with no synthesised events |
 | Cold-exit fallback synthesis | e2e | kill worker child PID directly (bypassing supervisor); assert `finalizeOnExit` synthesises terminal event with `by=workerName`, `synthesized:true` |
 | Kill ladder | e2e | `channel kill`, assert events.jsonl has `killed{reason:"explicit-kill", signal:"SIGTERM"}` AND supervisor process gone within 6s |
 | `markTerminalEmitted` race | concurrent | trigger adapter `done` and `child.on("exit")` near-simultaneously; assert exactly one terminal event (no duplicate synthesised one) |
@@ -1268,7 +1148,6 @@ commands/channel/
 ├── adapters/index.ts         WorkerAdapter REGISTRY + Provider type
 ├── adapters/types.ts         AdapterEvent / ParseResult shapes
 ├── adapters/claude.ts        Claude stream-JSON adapter
-├── adapters/codex.ts         Codex app-server JSON-RPC adapter
 ├── store/paths.ts            project bucket helpers + migration
 ├── store/events.ts           appendEvent + ChannelEvent kind taxonomy
 ├── store/schema.ts           scope/type/thread/context parsers

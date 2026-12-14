@@ -51,14 +51,14 @@ describe("resolveProviderPath", () => {
 
   it("resolves node-script npm shims through the current Node executable", () => {
     const jsPath = writeShimTarget(
-      "node_modules\\@openai\\codex\\bin\\codex.js",
+      "node_modules\\@anthropic-ai\\claude\\cli.js",
     );
     fs.writeFileSync(
-      path.join(tmpDir, "codex.cmd"),
-      '@IF EXIST "%dp0%\\node.exe" (\r\n  "%dp0%\\node.exe"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n) ELSE (\r\n  "%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n)\r\n',
+      path.join(tmpDir, "claude.cmd"),
+      '@IF EXIST "%dp0%\\node.exe" (\r\n  "%dp0%\\node.exe"  "%dp0%\\node_modules\\@anthropic-ai\\claude\\cli.js" %*\r\n) ELSE (\r\n  "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude\\cli.js" %*\r\n)\r\n',
       "utf8",
     );
-    expect(resolveProviderPath("codex")).toEqual({
+    expect(resolveProviderPath("claude")).toEqual({
       command: process.execPath,
       prefixArgs: [jsPath],
     });
@@ -69,22 +69,22 @@ describe("resolveProviderPath", () => {
     const binDir = path.join(projectDir, "node_modules", ".bin");
     const globalBinDir = path.join(tmpDir, "global-bin");
     const jsPath = writeShimTarget(
-      "node_modules\\@openai\\codex\\bin\\codex.js",
+      "node_modules\\@anthropic-ai\\claude\\cli.js",
       binDir,
     );
-    writeShimTarget("node_modules\\global-codex\\bin\\codex.js", globalBinDir);
+    writeShimTarget("node_modules\\global-claude\\bin\\cli.js", globalBinDir);
     fs.writeFileSync(
-      path.join(globalBinDir, "codex.cmd"),
-      '"%_prog%"  "%dp0%\\node_modules\\global-codex\\bin\\codex.js" %*\r\n',
+      path.join(globalBinDir, "claude.cmd"),
+      '"%_prog%"  "%dp0%\\node_modules\\global-claude\\bin\\cli.js" %*\r\n',
       "utf8",
     );
     process.env.PATH = globalBinDir;
     fs.writeFileSync(
-      path.join(binDir, "codex.cmd"),
-      '"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n',
+      path.join(binDir, "claude.cmd"),
+      '"%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude\\cli.js" %*\r\n',
       "utf8",
     );
-    expect(resolveProviderPath("codex", projectDir)).toEqual({
+    expect(resolveProviderPath("claude", projectDir)).toEqual({
       command: process.execPath,
       prefixArgs: [jsPath],
     });
@@ -92,12 +92,12 @@ describe("resolveProviderPath", () => {
 
   it("falls back to the provider name when no shim target can be resolved", () => {
     fs.writeFileSync(
-      path.join(tmpDir, "codex.cmd"),
-      '"%_prog%"  "%dp0%\\missing\\codex.js" %*\r\n',
+      path.join(tmpDir, "claude.cmd"),
+      '"%_prog%"  "%dp0%\\missing\\cli.js" %*\r\n',
       "utf8",
     );
-    expect(resolveProviderPath("codex")).toEqual({
-      command: "codex",
+    expect(resolveProviderPath("claude")).toEqual({
+      command: "claude",
       prefixArgs: [],
     });
   });

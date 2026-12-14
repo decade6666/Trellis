@@ -72,9 +72,8 @@ export async function runInboxWatcher(args: InboxWatcherArgs): Promise<void> {
     const isInterrupt = ev.kind === "interrupt_requested";
     if (!text && (!isInterrupt || !interruptText)) continue;
 
-    // Block until the adapter says it can accept input (e.g. codex
-    // thread/start has produced a threadId). Drop the message if we
-    // never get ready before being aborted.
+    // Block until the adapter says it can accept input. Drop the message
+    // if we never get ready before being aborted.
     if (!adapter.isReady(ctx)) {
       const deadline = Date.now() + 60_000;
       while (

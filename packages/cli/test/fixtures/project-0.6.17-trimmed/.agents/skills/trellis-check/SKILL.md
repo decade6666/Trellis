@@ -1,0 +1,1 @@
+# Trellis skill placeholder (fixture)

@@ -103,7 +103,7 @@ export function isSupportedPythonVersion(versionOutput: string): boolean {
 }
 
 // Sentinel returned when child_process spawn is blocked by a sandbox / kernel
-// policy (e.g. seccomp inside Codex's Linux sandbox). EPERM/EACCES here mean
+// policy (e.g. seccomp inside a sandboxed Linux environment). EPERM/EACCES here mean
 // "the kernel refused the spawn" — NOT "python3 isn't installed". The host
 // usually has python3 on PATH; we just can't probe it from this Node process.
 type PythonProbe = string | null | "sandbox-restricted";
@@ -410,7 +410,7 @@ listed in per-task jsonl manifests. Empty spec = sub-agents write generic
 code. Real spec = sub-agents match the team's actual patterns.
 
 Don't dump instructions. Open with a short greeting, figure out if the repo
-has any existing convention docs (CLAUDE.md, .cursorrules, etc.), and drive
+has any existing convention docs (CLAUDE.md, AGENTS.md, etc.), and drive
 the rest conversationally.
 
 ---
@@ -471,10 +471,7 @@ usually much faster than documenting from scratch.
 | File / Directory | Tool |
 |------|------|
 | \`CLAUDE.md\` / \`CLAUDE.local.md\` | Claude Code |
-| \`AGENTS.md\` | Codex / Claude Code / agent-compatible tools |
-| \`.cursorrules\` | Cursor |
-| \`.cursor/rules/*.mdc\` | Cursor (rules directory) |
-| \`.windsurfrules\` | Windsurf |
+| \`AGENTS.md\` | Claude Code / agent-compatible tools |
 | \`.clinerules\` | Cline |
 | \`.roomodes\` | Roo Code |
 | \`.github/copilot-instructions.md\` | GitHub Copilot |
@@ -535,7 +532,7 @@ After archive, every new developer who joins this project will get a
 "Welcome to Trellis! Your init just set me up to help you fill the project
 spec — a one-time setup so every future AI session follows the team's
 conventions instead of writing generic code. Before we start, do you have
-any existing convention docs (CLAUDE.md, .cursorrules, CONTRIBUTING.md,
+any existing convention docs (CLAUDE.md, CONTRIBUTING.md,
 etc.) I can pull from, or should I scan the codebase from scratch?"
 `;
 
@@ -664,7 +661,7 @@ they engage.
 
 ### 1. What Trellis is + the workflow
 
-Trellis is a workflow layer over Claude Code / Cursor / etc. that keeps AI
+Trellis is a workflow layer over Claude Code that keeps AI
 agents consistent with project-specific conventions instead of writing generic
 code every session.
 
@@ -800,7 +797,7 @@ async function handleReinit(
       console.log(chalk.gray(`Already initialized with: ${configuredNames}`));
       console.log(
         chalk.gray(
-          "Use platform flags (e.g., --codex) or -u <name> to add platforms/developer.",
+          "Use the --claude flag or -u <name> to add the platform/developer.",
         ),
       );
       return true;
@@ -1002,30 +999,7 @@ async function maybePromptStatuslineOptIn(
 }
 
 interface InitOptions {
-  cursor?: boolean;
   claude?: boolean;
-  opencode?: boolean;
-  codex?: boolean;
-  kilo?: boolean;
-  kiro?: boolean;
-  gemini?: boolean;
-  antigravity?: boolean;
-  devin?: boolean;
-  /** Deprecated alias for `devin` — Windsurf was renamed to Devin. */
-  windsurf?: boolean;
-  qoder?: boolean;
-  codebuddy?: boolean;
-  copilot?: boolean;
-  droid?: boolean;
-  dsh?: boolean;
-  pi?: boolean;
-  reasonix?: boolean;
-  zcode?: boolean;
-  trae?: boolean;
-  omp?: boolean;
-  grok?: boolean;
-  kimi?: boolean;
-  snow?: boolean;
   yes?: boolean;
   user?: string;
   force?: boolean;
@@ -1101,20 +1075,12 @@ interface InitAnswers {
 }
 
 export async function init(options: InitOptions): Promise<void> {
-  // Refuse to run in $HOME — running here would scoop platform runtime data
-  // (Claude/Codex/OpenCode session histories etc.) into the trellis hash
-  // manifest, and a subsequent `trellis uninstall` would wipe it.
+  // Refuse to run in $HOME — running here would scoop Claude runtime data
+  // (session histories etc.) into the trellis hash manifest, and a subsequent
+  // `trellis uninstall` would wipe it.
   if (isCwdHomedir() && !homedirBypassEnabled()) {
     console.error(chalk.red(homedirGuardMessage("init")));
     process.exit(1);
-  }
-
-  // Deprecated alias: --windsurf → --devin (Windsurf was renamed to Devin).
-  // Normalize here too so programmatic callers (not just the CLI action) map
-  // correctly. The CLI action prints the deprecation notice.
-  if (options.windsurf) {
-    options.devin = true;
-    delete options.windsurf;
   }
 
   const cwd = process.cwd();
@@ -1130,9 +1096,7 @@ export async function init(options: InitOptions): Promise<void> {
   const banner = figlet.textSync("Trellis", { font: "Rebel" });
   console.log(chalk.cyan(`\n${banner.trimEnd()}`));
   console.log(
-    chalk.gray(
-      "\n   All-in-one AI framework & toolkit for Claude Code & Cursor\n",
-    ),
+    chalk.gray("\n   All-in-one AI framework & toolkit for Claude Code\n"),
   );
 
   // Set up proxy before any network calls
@@ -1443,7 +1407,7 @@ export async function init(options: InitOptions): Promise<void> {
     // Explicit flags take precedence (works with or without -y)
     tools = explicitTools;
   } else if (options.yes) {
-    // No explicit tools + -y: default to Cursor and Claude
+    // No explicit tools + -y: default to Claude Code
     tools = TOOLS.filter((t) => t.defaultChecked).map((t) => t.key);
   } else {
     // Interactive mode
@@ -1909,7 +1873,7 @@ export async function init(options: InitOptions): Promise<void> {
   // captured set is the source of truth for `.template-hashes.json`'s
   // platform/root entries — replacing the previous "walk every managed dir"
   // approach that swept user-owned runtime files into the manifest
-  // (.codex/sessions/, .claude/projects/, pre-existing AGENTS.md).
+  // (.claude/projects/, pre-existing AGENTS.md).
   const writtenPaths = startRecordingWrites(cwd);
   try {
     // Create workflow structure with project type
