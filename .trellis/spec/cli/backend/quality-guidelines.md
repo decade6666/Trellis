@@ -174,7 +174,6 @@ Define interfaces for structured data:
 ```typescript
 // Good: Interface for options
 interface InitOptions {
-  cursor?: boolean;
   claude?: boolean;
   yes?: boolean;
   user?: string;
@@ -193,7 +192,7 @@ Use type aliases for unions and computed types:
 
 ```typescript
 // Good: Type alias for union
-export type AITool = "claude-code" | "cursor" | "opencode";
+export type AITool = "claude-code";
 export type WriteMode = "ask" | "force" | "skip" | "append";
 export type ProjectType = "frontend" | "backend" | "fullstack" | "unknown";
 
@@ -284,7 +283,7 @@ Classify each hit:
 | Kind | Example | Action |
 |------|---------|--------|
 | **Schema / creator** | `task_store.cmd_create`, `@mindfoldhq/trellis-core/task:emptyTaskRecord` (re-exported by `utils/task-json.ts:emptyTaskJson` for legacy CLI call sites) | Drop field from output |
-| **Writer / updater** | `inject-subagent-context.py:update_current_phase`, OpenCode plugin equivalent | **Drop the write call OR delete the function entirely** |
+| **Writer / updater** | a `task.py` subcommand or a TS helper that sets `task.json` fields | **Drop the write call OR delete the function entirely** |
 | **Reader / getter** | `tasks.py:load_task` (defaults via `data.get("field", default)` on `TaskInfo`) | Keep with tolerance default (`data.get("field", null)`) — handles legacy files |
 | **Docs / comments** | spec, README, PRDs | Update references |
 | **Tests** | Assertions on field presence | Flip to "must NOT contain field" |
@@ -308,21 +307,20 @@ Classify each hit:
 task_data = {"status": "planning", ...}  # current_phase removed
 ```
 ```python
-# inject-subagent-context.py — still writes it on every spawn
-def update_current_phase(task_dir, subagent_type):
-    task = read_json(task_dir / "task.json")
-    task["current_phase"] = next_phase(...)  # ← re-populates deprecated field
-    write_json(task_dir / "task.json", task)
+# task.py archive — still writes it on the archive path
+def cmd_archive(...):
+    data["current_phase"] = final_phase(...)  # ← re-populates deprecated field
+    write_json(task_json_path, data)
 ```
-Net: after the first `implement` spawn, `task.json` contains `current_phase` again. Deprecation undone silently.
+Net: after the first `archive`, `task.json` contains `current_phase` again. Deprecation undone silently.
 
 #### Correct — delete every writer, or route through a single entry point
-Option A: delete the writer function.
+Option A: delete the writer.
 ```python
-# inject-subagent-context.py
-# (update_current_phase + its call removed; the hook no longer writes phase)
+# task.py archive
+# (current_phase write + its call removed)
 ```
-Option B: keep the writer but have it stop emitting the field.
+Option B: keep the write site but have it stop emitting the field.
 ```python
 def update_task_state(task_dir, subagent_type):
     task = read_json(task_dir / "task.json")
@@ -403,13 +401,13 @@ When a CLI has both explicit flags (`--tool`) and convenience flags (`-y`), expl
 ```typescript
 // Bad: -y overrides explicit flags
 if (options.yes) {
-  tools = ["cursor", "claude"]; // Ignores --codex, --opencode!
-} else if (options.cursor || options.codex) {
+  tools = ["claude"]; // Ignores --claude-less invocations!
+} else if (options.claude) {
   // Build from flags...
 }
 
 // Good: Check explicit flags first
-const hasExplicitTools = options.cursor || options.codex || options.opencode;
+const hasExplicitTools = options.claude;
 if (hasExplicitTools) {
   // Build from explicit flags (works with or without -y)
 } else if (options.yes) {
@@ -496,20 +494,16 @@ if (!options.dryRun && !batchMode) {
 
 ### Data-Driven Configuration
 
-When handling multiple similar options, use arrays with metadata instead of repeated if-else:
+When handling several similar options, use arrays with metadata instead of repeated if-else. The pattern still pays off with fewer choices, and it keeps a future addition to one line:
 
 ```typescript
 // Bad: Repetitive if-else
-if (options.cursor) tools.push("cursor");
 if (options.claude) tools.push("claude");
-if (options.codex) tools.push("codex");
-// ... repeated logic, easy to miss one
+// ... repeated logic grows as choices are added
 
 // Good: Data-driven approach
 const TOOLS = [
-  { key: "cursor", name: "Cursor", defaultChecked: true },
   { key: "claude", name: "Claude Code", defaultChecked: true },
-  { key: "codex", name: "Codex", defaultChecked: false },
 ] as const;
 
 // Single source of truth for:
@@ -519,7 +513,7 @@ const TOOLS = [
 ```
 
 **Benefits**:
-- Adding a new tool = adding one line to TOOLS array
+- Adding a new tool = adding one line to the TOOLS array
 - Display name, flag key, and default are co-located
 - Less code duplication, fewer bugs
 
@@ -834,7 +828,7 @@ it("empty tasks/ → bootstrap", async () => {
 });
 ```
 
-Net: ship lands with the user's exact command (`trellis init -u alice --codex --yes`) still broken.
+Net: ship lands with the user's exact command (`trellis init -u alice --claude --yes`) still broken.
 
 #### Correct — make all entry paths converge, test each path
 
@@ -871,7 +865,7 @@ Multi-entry dispatch is a structural force-multiplier for bugs: every entry path
 
 ### Case Study (2026-04-30): issue #204 `--yes` + bootstrap recovery
 
-The first commit (`346003d`) added a `tasksEmpty` fallback only in `init()`'s main dispatch. It made the `--yes` log line correct, made `--force --yes` recover bootstrap, and added a passing test (`#2b` with `force: true`). It did NOT fix the user's literal reported command — `trellis init -u <name> --codex --yes` — because that command goes through `handleReinit` (defined at `init.ts:740`, called at `init.ts:1081`), which short-circuits before reaching the patched dispatch. Caught by `trellis-check` sub-agent doing a live CLI repro on the dist build. Fixed in `589f753` by adding `!tasksEmptyEarly` to the reinit guard, plus splitting the test into `#2b` (no force, reported case) and `#2c` (with force, parity check).
+The first commit (`346003d`) added a `tasksEmpty` fallback only in `init()`'s main dispatch. It made the `--yes` log line correct, made `--force --yes` recover bootstrap, and added a passing test (`#2b` with `force: true`). It did NOT fix the user's literal reported command — `trellis init -u <name> --claude --yes` — because that command goes through `handleReinit` (defined at `init.ts:740`, called at `init.ts:1081`), which short-circuits before reaching the patched dispatch. Caught by a sub-agent doing a live CLI repro on the dist build. Fixed in `589f753` by adding `!tasksEmptyEarly` to the reinit guard, plus splitting the test into `#2b` (no force, reported case) and `#2c` (with force, parity check).
 
 ---
 
@@ -879,7 +873,7 @@ The first commit (`346003d`) added a `tasksEmpty` fallback only in `init()`'s ma
 
 ### Cautionary tale — 0.6.0-beta.3 → 0.6.0-beta.4 emergency revert
 
-0.6.0-beta.3 added `better-sqlite3` (a native C++ binding) to read OpenCode 1.2+ session storage, which switched from JSONL to SQLite. On Windows + China network, the failure cascade was:
+0.6.0-beta.3 added `better-sqlite3` (a native C++ binding) to read AI-session storage that had switched from JSONL to SQLite. On Windows + China network, the failure cascade was:
 
 1. `prebuild-install` tries to download a prebuilt binary from the GitHub releases CDN.
 2. CDN times out (China network reliability for `github.com/.../releases/download/...` is poor).
@@ -887,7 +881,7 @@ The first commit (`346003d`) added a `tasksEmpty` fallback only in `init()`'s ma
 4. Source build needs Visual Studio 2017+ Build Tools, which most Windows users don't have installed.
 5. Install fails — **`trellis` itself can no longer be installed at all**.
 
-Time to detect: ~4 hours after publish. Fix: emergency revert in 0.6.0-beta.4 (removed `better-sqlite3`, marked the OpenCode 1.2+ SQLite reader as degraded with a soft-degrade fallback). The OpenCode SQLite section in `commands-mem.md` is now a stub describing the degraded state.
+Time to detect: ~4 hours after publish. Fix: emergency revert in 0.6.0-beta.4 (removed `better-sqlite3`, marked the SQLite reader as degraded with a soft-degrade fallback). The native SQLite path is no longer shipped; `commands-mem.md` describes the remaining readers.
 
 The lesson: **a native dep that fails to install fails the entire CLI**, not just one feature. For a productivity tool, that tradeoff is unacceptable unless the perf benefit is dramatic and unreplaceable.
 
@@ -908,8 +902,8 @@ try {
   nativeReader = (await import("better-sqlite3")).default as NativeReader;
 } catch {
   process.stderr.write(
-    "[trellis] OpenCode 1.2+ SQLite session reader unavailable " +
-    "(better-sqlite3 not installed). Falling back to JSONL-only mode.\n"
+    "[trellis] native session reader unavailable " +
+    "(better-sqlite3 not installed). Falling back to the JS-only path.\n"
   );
 }
 
@@ -920,101 +914,7 @@ if (nativeReader) {
 }
 ```
 
-Cross-reference: future native-dep additions should mirror the soft-degrade pattern used by `commands/mem.ts:opencodeListSessions` (on the `feat/v0.6.0-beta` branch). When the native reader is unavailable, the function returns degraded but non-empty output rather than throwing.
-
-#### 3. Test on Windows + restricted network before shipping
-
-Even when a prebuild exists for the target platform, the GitHub releases CDN is unreliable from China and other constrained networks. The node-gyp source-build fallback then requires C compiler tooling that users typically don't have (MSVC on Windows, Xcode CLT on macOS, build-essential on Linux).
-
-Required pre-ship matrix for any native dep:
-
-| Environment | What to verify |
-|---|---|
-| Windows (clean VM, no VS Build Tools) + China-route network | `pnpm install` succeeds; CLI starts without the feature |
-| macOS (clean, no Xcode CLT) | Install succeeds; falls back gracefully |
-| Linux (Alpine / minimal Docker) | Install succeeds; musl vs glibc prebuild matches |
-
-#### 4. Decision framework
-
-A native dep is justified only when **both** are true:
-
-- The perf benefit is **dramatic** (orders of magnitude, not 2-3x) AND unreplaceable in pure JS / WASM.
-- Shell-out to a system tool (`sqlite3`, `ffmpeg`, etc.) is not viable — usually because the system tool isn't standard across target platforms or per-call dispatch overhead is prohibitive.
-
-If only one is true, pick a non-native alternative.
-
-#### 5. Alternative ladder (in preference order)
-
-| Option | Install risk | Perf | Notes |
-|---|---|---|---|
-| Pure JS | none | baseline | Always the first choice. Most CLI workloads are I/O-bound, not CPU-bound. |
-| WASM bundle | none (one-time bundle size cost ~1-2 MB) | ~1.5-3x slower than native, usually fine | E.g. `sql.js` for SQLite reads. Bundled at build time, no install-time fetch. |
-| Shell out to system CLI | low (Windows-PATH / "is it installed" risk) | per-call dispatch overhead | Zero install deps, but introduces "is sqlite3 / ffmpeg on PATH?" branching. Acceptable when the tool is broadly assumed present. |
-| `node:sqlite` etc. (Node built-ins) | none | native | Once these graduate from experimental in Node LTS, they become the preferred path. As of Node 22 LTS, `node:sqlite` is still experimental — track upstream. |
-| Native dep + `optionalDependencies` + soft-degrade | medium (still fails to install on a non-trivial fraction of Windows users) | native | Last resort. Only when steps 1-4 are ruled out and the soft-degrade path is genuinely usable. |
-
-#### 6. Audit checklist when adding any native dep
-
-Before merging a PR that adds a native dep:
-
-- [ ] Is it under `optionalDependencies` (not `dependencies`)?
-- [ ] Is every load site wrapped in try/catch with a stderr hint?
-- [ ] Does the soft-degrade path produce useful output, or does it just throw with a different message?
-- [ ] Has install been tested on a clean Windows VM without VS Build Tools, behind a China-route proxy?
-- [ ] Is the perf benefit measured (not assumed) and dramatic?
-- [ ] Has the WASM alternative been benchmarked and rejected with numbers?
-- [ ] Does the spec / PR description state which alternative ladder rungs were considered and why each was rejected?
-
-If any answer is "no", the dep doesn't ship.
-
----
-
-## Native dependency policy
-
-### Cautionary tale — 0.6.0-beta.3 → 0.6.0-beta.4 emergency revert
-
-0.6.0-beta.3 added `better-sqlite3` (a native C++ binding) to read OpenCode 1.2+ session storage, which switched from JSONL to SQLite. On Windows + China network, the failure cascade was:
-
-1. `prebuild-install` tries to download a prebuilt binary from the GitHub releases CDN.
-2. CDN times out (China network reliability for `github.com/.../releases/download/...` is poor).
-3. `node-gyp` source-build fallback kicks in.
-4. Source build needs Visual Studio 2017+ Build Tools, which most Windows users don't have installed.
-5. Install fails — **`trellis` itself can no longer be installed at all**.
-
-Time to detect: ~4 hours after publish. Fix: emergency revert in 0.6.0-beta.4 (removed `better-sqlite3`, marked the OpenCode 1.2+ SQLite reader as degraded with a soft-degrade fallback). The OpenCode SQLite section in `commands-mem.md` is now a stub describing the degraded state.
-
-The lesson: **a native dep that fails to install fails the entire CLI**, not just one feature. For a productivity tool, that tradeoff is unacceptable unless the perf benefit is dramatic and unreplaceable.
-
-### Rules
-
-#### 1. Avoid native deps in the trellis CLI by default
-
-Trellis is a productivity / scaffolding tool. Install reliability across all OS / network conditions matters more than per-call perf. The default answer to "should we add this native dep?" is **no**.
-
-#### 2. If absolutely needed, use `optionalDependencies` + soft-degrade
-
-Place the dep under `optionalDependencies` (not `dependencies`) so install never hard-fails on it. Wrap every load site in a try/catch with a clear "feature unavailable" stderr hint:
-
-```typescript
-let nativeReader: NativeReader | null = null;
-try {
-  // Dynamic import keeps install-time failure away from the load barrel
-  nativeReader = (await import("better-sqlite3")).default as NativeReader;
-} catch {
-  process.stderr.write(
-    "[trellis] OpenCode 1.2+ SQLite session reader unavailable " +
-    "(better-sqlite3 not installed). Falling back to JSONL-only mode.\n"
-  );
-}
-
-if (nativeReader) {
-  // Use native path
-} else {
-  // Soft-degrade: degraded but functional output
-}
-```
-
-Cross-reference: future native-dep additions should mirror the soft-degrade pattern used by `commands/mem.ts:opencodeListSessions` (on the `feat/v0.6.0-beta` branch). When the native reader is unavailable, the function returns degraded but non-empty output rather than throwing.
+Cross-reference: a soft-degrade path returns degraded but non-empty output rather than throwing when the native reader is unavailable.
 
 #### 3. Test on Windows + restricted network before shipping
 

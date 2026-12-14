@@ -37,8 +37,8 @@ console.log(chalk.cyan("Generated structure files:"));
 
 ```typescript
 console.log(chalk.blue("📁 Creating workflow structure..."));
-console.log(chalk.blue("📝 Configuring Cursor commands..."));
-console.log(chalk.blue("🤖 Configuring Multi-Agent Pipeline..."));
+console.log(chalk.blue("📝 Configuring Claude Code..."));
+console.log(chalk.blue("🤖 Linking the agent definitions..."));
 console.log(chalk.blue("📄 Created init-agent.md"));
 ```
 
@@ -82,7 +82,7 @@ console.log(chalk.blue("🔍 Project type:"), chalk.gray(projectDescription));
 // Instructions with highlighted commands
 console.log(
   chalk.gray(`${stepNum}. Use `) +
-  chalk.white("/trellis:start") +
+  chalk.white("/trellis:continue") +
   chalk.gray(" command in your AI tool to begin a session"),
 );
 ```
@@ -118,7 +118,7 @@ console.log(chalk.gray(`Project type: ${typeDescription}\n`));
 
 // Step progress
 console.log(chalk.blue("📁 Creating workflow structure..."));
-console.log(chalk.blue("📝 Configuring Cursor commands..."));
+console.log(chalk.blue("📝 Configuring Claude Code..."));
 ```
 
 ### Completion Summary
@@ -131,7 +131,7 @@ console.log(chalk.green("\n✅ Trellis initialized successfully!\n"));
 console.log(chalk.cyan("Next steps:"));
 console.log(
   chalk.gray(`1. Use `) +
-  chalk.white("/trellis:start") +
+  chalk.white("/trellis:continue") +
   chalk.gray(" command in your AI tool"),
 );
 
@@ -163,7 +163,7 @@ Use indentation to show hierarchy:
 
 ```typescript
 // Top level (no indent)
-console.log(chalk.blue("🤖 Configuring Multi-Agent Pipeline..."));
+console.log(chalk.blue("🤖 Linking the agent definitions..."));
 
 // Sub-level (3 spaces + dash)
 console.log(chalk.gray("   - Creating agent configurations..."));
@@ -221,8 +221,8 @@ console.log(chalk.gray(`\nConfiguring: ${tools.join(", ")}\n`));
 
 // 5. Progress steps
 console.log(chalk.blue("📁 Creating workflow structure..."));
-console.log(chalk.blue("📝 Configuring Cursor commands..."));
-console.log(chalk.blue("🤖 Configuring Multi-Agent Pipeline..."));
+console.log(chalk.blue("📝 Configuring Claude Code..."));
+console.log(chalk.blue("🤖 Linking the agent definitions..."));
 console.log(chalk.gray("   - Creating agent configurations..."));
 
 // 6. Success
@@ -232,7 +232,7 @@ console.log(chalk.green("\n✅ Trellis initialized successfully!\n"));
 console.log(chalk.cyan("Next steps:"));
 console.log(
   chalk.gray("1. Use ") +
-  chalk.white("/trellis:start") +
+  chalk.white("/trellis:continue") +
   chalk.gray(" command to begin"),
 );
 ```

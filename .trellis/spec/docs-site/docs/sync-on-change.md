@@ -31,7 +31,7 @@ behavior before committing. For example, after a beta-only workflow change:
 
 ```bash
 cd docs-site
-rg -n "task-creation consent|codex-mode|<trellis-workflow>|planning artifact|`design\\.md`|`implement\\.md`" \
+rg -n "task-creation consent|<trellis-workflow>|planning artifact|`design\\.md`|`implement\\.md`" \
   start advanced guides zh/start zh/advanced zh/guides -g "*.mdx"
 ```
 
@@ -68,8 +68,7 @@ Audit ALL of these, in BOTH the source and any independent copies:
 | --- | --- |
 | `packages/cli/src/templates/common/commands/continue.md` | resume-routing table: `status=... → **<step>**` |
 | `packages/cli/src/templates/common/bundled-skills/trellis-meta/references/customize-local/change-workflow.md` | resume-at status-transition table: `Phase <step> (...)` |
-| `packages/cli/src/templates/copilot/prompts/finish-work.prompt.md` | Phase 3 ASCII flow list |
-| `marketplace/workflows/{native,tdd,channel-driven-subagent-dispatch}/workflow.md` | full independent workflow copies — same step body + Phase Index + breadcrumb scope ranges |
+| `marketplace/workflows/{native,tdd,channel-driven-subagent-dispatch}/workflow.md` | full independent workflow copies — same step body + Phase Index |
 
 Grep patterns that catch bare-number routing (run from repo root):
 
@@ -87,7 +86,7 @@ Also verify the script tolerates a now-missing step: `python3 .trellis/scripts/g
 
 ## Trigger 2: Platform Add / Remove / Rename
 
-Scope: any edit to `AI_TOOLS` in `packages/cli/src/types/ai-tools.ts`, `_SUBAGENT_CONFIG_DIRS` in `task_store.py`, or platform-tagged blocks in `workflow.md`.
+Scope: any edit to `AI_TOOLS` in `packages/cli/src/types/ai-tools.ts` or platform-tagged blocks in `workflow.md`.
 
 ### Add a new platform
 
@@ -96,8 +95,8 @@ Scope: any edit to `AI_TOOLS` in `packages/cli/src/types/ai-tools.ts`, `_SUBAGEN
 | `ai-tools/<platform>.mdx`                   | **NEW FILE** — platform-specific setup + quirks page                                |
 | `ai-tools/index.mdx` (if exists)            | List entry for the new platform                                                     |
 | `docs.json`                                 | Add navigation entry to **both** `languages[0]` (en) and `languages[1]` (zh) groups |
-| `start/install-and-first-task.mdx`          | Platform table (hook-inject vs pull-based vs agent-less)                            |
-| `advanced/multi-platform.mdx`               | Class-1 / Class-2 / agent-less grouping table                                       |
+| `start/install-and-first-task.mdx`          | Platform table                                                                      |
+| `advanced/multi-platform.mdx`               | Platform grouping table                                                             |
 | `advanced/appendix-d.mdx` (platform quirks) | Add quirks row if any                                                               |
 | `release/` mirror copies                    | Release-frozen copies update on next release-cut, not immediately                   |
 
@@ -111,7 +110,7 @@ Scope: any edit to `AI_TOOLS` in `packages/cli/src/types/ai-tools.ts`, `_SUBAGEN
 | `start/install-and-first-task.mdx`, `advanced/multi-platform.mdx`, `advanced/appendix-d.mdx` | Remove references                          |
 | `changelog/<version>.mdx`                                                                    | Changelog entry documenting the removal    |
 
-### Rename (e.g. "iFlow" removed) — same as remove + migration note in changelog.
+### Rename a platform — same as remove + migration note in changelog.
 
 ### Grep command
 
@@ -146,14 +145,13 @@ cd docs-site && grep -rln "task\.py <subcommand-name>\|`<subcommand-name>`" --in
 
 ## Trigger 4: Skill Add / Remove / Rename
 
-Scope: any edit to `packages/cli/src/templates/common/skills/` or `packages/cli/src/templates/{platform}/skills/`.
+Scope: any edit to `packages/cli/src/templates/common/skills/` or `packages/cli/src/templates/common/bundled-skills/`.
 
 | File (en + zh)                           | What to sync                                                                   |
 | ---------------------------------------- | ------------------------------------------------------------------------------ |
 | `start/everyday-use.mdx`                 | Skill table at top (around line 15-18) + individual skill description sections |
 | `advanced/appendix-b.mdx`                | Skill reference table (if present)                                             |
 | `start/install-and-first-task.mdx`       | Phase walkthrough skill names                                                  |
-| Skill Routing table across workflow docs | Must match `workflow.md` Skill Routing per-platform splits                     |
 
 ### Grep command
 
@@ -164,29 +162,27 @@ cd docs-site && grep -rln "trellis-<skill-name>" --include="*.mdx" \
 
 ---
 
-## Trigger 5: JSONL / Task Metadata Schema Changes
+## Trigger 5: Task Metadata Schema Changes
 
-Scope: any edit to `implement.jsonl` / `check.jsonl` seed format, `task.json` schema, or consumer contracts (hook / prelude / `read_jsonl_entries`).
+Scope: any edit to the `task.json` schema or the `add-context` / `validate` / `list-context` subcommands.
 
-| File (en + zh)              | What to sync                                                                                        |
-| --------------------------- | --------------------------------------------------------------------------------------------------- |
-| `advanced/appendix-c.mdx`   | `task.json` schema block — every field has a comment; keep in sync with `task_store.py`             |
-| `start/everyday-use.mdx`    | "Seeded on Create, AI Curates in Phase 1.3" section (or whatever replaces it) + sample JSONL blocks |
-| `advanced/architecture.mdx` | Context injection diagrams if present                                                               |
-| `concepts/*.mdx`            | Seed vs curated row distinction if any conceptual page explains jsonl                               |
+| File (en + zh)              | What to sync                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `advanced/appendix-c.mdx`   | `task.json` schema block — every field has a comment; keep in sync with `task_store.py` |
+| `start/everyday-use.mdx`    | Task artifact description + sample `*.jsonl` blocks if the page shows them               |
+| `advanced/architecture.mdx` | Context-loading diagrams if present                                                     |
 
 ### Contract to keep in sync
 
-- **Created state**: on sub-agent-capable platforms `task.py create` writes empty
-  `implement.jsonl` / `check.jsonl` — no placeholder row. Platforms that load specs
-  through skills instead of JSONL (Codex inline mode, Kilo, Antigravity, Devin) get
-  neither file
-- **Curated row schema**: `{"file": "<path>", "reason": "<why>"}`
-- **Consumer behavior**: row without `file` is skipped by every consumer (hook, prelude, list-context)
+- **Created state**: `task.py create` writes `prd.md` only — no
+  `implement.jsonl` / `check.jsonl`
+- **Curated row schema** (for projects that still use the manifests):
+  `{"file": "<path>", "reason": "<why>"}`
+- **Consumer behavior**: no hook reads the manifests; a row without `file` is
+  skipped by `list-context`
 - **Legacy placeholder row** `{"_example": "..."}`: rejected by `task.py validate` and by PR preflight — delete it
-- **READY gate**: jsonl with no curated rows → NOT ready (must have at least one curated row)
 
-See `.trellis/spec/cli/backend/platform-integration.md` → "Agent-Curated JSONL Contract (Phase 1.3)" for the code-side contract.
+See `.trellis/spec/cli/backend/platform-integration.md` → "JSONL manifests" for the code-side contract.
 
 ---
 
@@ -216,7 +212,7 @@ Scope: any edit to `packages/cli/src/templates/trellis/config.yaml`, config read
 ### Grep command
 
 ```bash
-cd docs-site && grep -rln "config.yaml\|session_auto_commit\|codex.dispatch_mode\|update.skip" \
+cd docs-site && grep -rln "config.yaml\|session_auto_commit\|update.skip" \
   --include="*.mdx" --include="docs.json" \
   | grep -v "node_modules/"
 ```

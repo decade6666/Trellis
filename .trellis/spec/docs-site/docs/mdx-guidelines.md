@@ -266,18 +266,17 @@ title: 'Templates'
 ```mdx
 <!-- Authored as: -->
 <Note>
-  Hook support varies by platform:
-
-  - **SessionStart** ships on Claude Code, Cursor, OpenCode...
-  - **PreToolUse** ships on a smaller subset...
+  Events vary:
+  - **first** fires once per session.
+  - **second** fires per tool call.
 </Note>
 
 <!-- Prettier rewrites to (broken): -->
 <Note>
-  Hook support varies by platform:
+  Events vary:
 
-- **SessionStart** ships on Claude Code, Cursor, OpenCode...
-- **PreToolUse** ships on a smaller subset...
+- **first** fires once per session.
+- **second** fires per tool call.
   </Note>
 ```
 
@@ -285,10 +284,10 @@ title: 'Templates'
 
 ```mdx
 <!-- DO -->
-<Note>Hook support varies by platform and by event — see the per-event matrix below.</Note>
+<Note>Events vary by lifecycle point — see the matrix below.</Note>
 
-- **SessionStart** ships on Claude Code, Cursor, OpenCode...
-- **PreToolUse** ships on a smaller subset...
+- **first** fires once per session.
+- **second** fires per tool call.
 ```
 
 If the bullets really must be inside the callout (rare — usually the inline-summary + list-outside form reads better anyway), use raw HTML `<ul><li>` instead of Markdown bullets so Prettier won't reformat them.

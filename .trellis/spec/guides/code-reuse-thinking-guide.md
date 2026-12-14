@@ -146,32 +146,32 @@ of that replay model.
 
 ## Gotcha: Python if/elif/else Exhaustive Check
 
-**Problem**: Python's if/elif/else chains have no compile-time exhaustive check. When you add a new value to a `Literal` type (e.g., `Platform`), existing if/elif/else chains silently fall through to `else` with wrong defaults.
+**Problem**: Python's if/elif/else chains have no compile-time exhaustive check. When you add a new value to a `Literal` type, existing if/elif/else chains silently fall through to `else` with wrong defaults.
 
-**Symptom**: New platform works partially — some methods return Claude defaults instead of platform-specific values. No error is raised.
+**Symptom**: A new value works partially — some branches return a default instead of the value-specific result. No error is raised.
 
-**Example** (`cli_adapter.py`):
+**Example** (a dispatch helper keyed on a `Literal` string):
 ```python
-# BAD: "gemini" falls through to else, returns "claude"
+# BAD: "other" falls through to else, returns "default"
 @property
-def cli_name(self) -> str:
-    if self.platform == "opencode":
-        return "opencode"
+def name(self) -> str:
+    if self.kind == "a":
+        return "a"
     else:
-        return "claude"  # gemini silently gets "claude"!
+        return "default"  # "other" silently gets "default"!
 
-# GOOD: explicit branch for every platform
+# GOOD: explicit branch for every value
 @property
-def cli_name(self) -> str:
-    if self.platform == "opencode":
-        return "opencode"
-    elif self.platform == "gemini":
-        return "gemini"
+def name(self) -> str:
+    if self.kind == "a":
+        return "a"
+    elif self.kind == "other":
+        return "other"
     else:
-        return "claude"
+        return "default"
 ```
 
-**Prevention**: When adding a new value to a Python `Literal` type, search for ALL if/elif/else chains that switch on that type and add explicit branches. Don't rely on `else` being correct for new values.
+**Prevention**: When adding a new value to a Python `Literal` type, search for every if/elif/else chain that switches on that type and add explicit branches. Don't rely on `else` being correct for new values.
 
 ---
 

@@ -23,11 +23,12 @@ const TEMPLATES_ROOT = join(
  * Hook config descriptor.
  *
  * - `sessionStartEvent`: event key for the session-start hook.
- * - `userPromptEvent`: event key for the inject-workflow-state hook.
- * - `sessionStartTimeoutField` / `userPromptTimeoutField`: timeout field name.
+ * - `sessionStartTimeoutField`: timeout field name.
  * - `unit`: "s" for Claude Code.
  *
- * Add new hook-based platforms here when introduced.
+ * Add new hook-based platforms here when introduced. Per-turn
+ * (UserPromptSubmit) hook timeouts are no longer asserted because that hook was
+ * removed in favor of a SessionStart-only design.
  */
 const PLATFORM_HOOK_CONFIGS = [
   {
@@ -36,8 +37,6 @@ const PLATFORM_HOOK_CONFIGS = [
     schema: "nested",
     sessionStartEvent: "SessionStart",
     sessionStartTimeoutField: "timeout",
-    userPromptEvent: "UserPromptSubmit",
-    userPromptTimeoutField: "timeout",
     unit: "s",
   },
 ] as const;
@@ -73,7 +72,6 @@ function extractHookEntries(
 
 describe("hook-timeouts: default timeouts survive Windows Python cold start (issue #267)", () => {
   const MIN_SESSION_START_S = 30;
-  const MIN_USER_PROMPT_S = 15;
 
   for (const cfg of PLATFORM_HOOK_CONFIGS) {
     describe(cfg.platform, () => {
@@ -82,37 +80,20 @@ describe("hook-timeouts: default timeouts survive Windows Python cold start (iss
         hooks?: Record<string, unknown>;
       };
 
-      if (cfg.sessionStartEvent !== null) {
-        it(`SessionStart timeout >= ${MIN_SESSION_START_S}${cfg.unit}`, () => {
-          const min =
-            cfg.unit === "ms"
-              ? MIN_SESSION_START_S * 1000
-              : MIN_SESSION_START_S;
-          const events = parsed.hooks?.[cfg.sessionStartEvent];
-          const hooks = extractHookEntries(events, cfg.schema);
-          expect(hooks.length).toBeGreaterThan(0);
-          for (const hook of hooks) {
-            const value = hook[cfg.sessionStartTimeoutField];
-            expect(typeof value).toBe("number");
-            expect(value as number).toBeGreaterThanOrEqual(min);
-          }
-        });
-      }
-
-      if (cfg.userPromptEvent !== null) {
-        it(`${cfg.userPromptEvent} (inject-workflow-state) timeout >= ${MIN_USER_PROMPT_S}${cfg.unit}`, () => {
-          const min =
-            cfg.unit === "ms" ? MIN_USER_PROMPT_S * 1000 : MIN_USER_PROMPT_S;
-          const events = parsed.hooks?.[cfg.userPromptEvent];
-          const hooks = extractHookEntries(events, cfg.schema);
-          expect(hooks.length).toBeGreaterThan(0);
-          for (const hook of hooks) {
-            const value = hook[cfg.userPromptTimeoutField];
-            expect(typeof value).toBe("number");
-            expect(value as number).toBeGreaterThanOrEqual(min);
-          }
-        });
-      }
+      it(`SessionStart timeout >= ${MIN_SESSION_START_S}${cfg.unit}`, () => {
+        const min =
+          cfg.unit === "ms"
+            ? MIN_SESSION_START_S * 1000
+            : MIN_SESSION_START_S;
+        const events = parsed.hooks?.[cfg.sessionStartEvent];
+        const hooks = extractHookEntries(events, cfg.schema);
+        expect(hooks.length).toBeGreaterThan(0);
+        for (const hook of hooks) {
+          const value = hook[cfg.sessionStartTimeoutField];
+          expect(typeof value).toBe("number");
+          expect(value as number).toBeGreaterThanOrEqual(min);
+        }
+      });
     });
   }
 });

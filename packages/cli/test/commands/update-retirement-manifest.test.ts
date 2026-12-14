@@ -111,16 +111,34 @@ describe("0.6.18-lean.1 manifest shape", () => {
     expect(topLevel.has(".github")).toBe(true); // its subdirectories are
   });
 
-  it("leaves no delete item pointing at a CLAUDE-owned path", () => {
+  it("retires only the named lean-workflow Claude files, never the whole .claude/ tree", () => {
     const manifest = readManifest();
-    const claudeOwned = manifest.migrations.filter(
+    // C2 removed four Claude files that 0.6.17 installed. They are listed by
+    // exact path, matching how the per-turn / sub-agent hooks left the template
+    // map. Anything else under `.claude/` is Claude-owned and stays.
+    const LEAN_CLAUDE_RETIREMENTS = new Set([
+      ".claude/hooks/inject-workflow-state.py",
+      ".claude/hooks/inject-subagent-context.py",
+      ".claude/agents/trellis-check.md",
+      ".claude/skills/trellis-before-dev/SKILL.md",
+    ]);
+    for (const relativePath of LEAN_CLAUDE_RETIREMENTS) {
+      expect(
+        manifest.migrations.some(
+          (item) => item.type === "delete" && item.from === relativePath,
+        ),
+        `${relativePath} should be a delete item`,
+      ).toBe(true);
+    }
+
+    const unexpected = manifest.migrations.filter(
       (item) =>
-        item.from.startsWith(".claude/") ||
+        (item.from.startsWith(".claude/") &&
+          !LEAN_CLAUDE_RETIREMENTS.has(item.from)) ||
         item.from.startsWith(".trellis/workflow") ||
         item.from === "AGENTS.md",
     );
-    // The only `.trellis` entry is the deleted cli_adapter.py.
-    expect(claudeOwned).toEqual([]);
+    expect(unexpected).toEqual([]);
   });
 
   it("is the newest manifest in the registry", () => {

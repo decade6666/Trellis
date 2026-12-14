@@ -33,7 +33,7 @@ function listMarkdownFiles(dir: string): string[] {
 }
 
 export interface CommonTemplate {
-  /** Template name without extension (e.g., "start", "before-dev") */
+  /** Template name without extension (e.g., "brainstorm", "check") */
   name: string;
   /** Raw content with {{placeholders}} — must be resolved before writing */
   content: string;

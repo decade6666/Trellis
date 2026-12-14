@@ -404,10 +404,9 @@ exists under \`.trellis/tasks/\`. When they want to work on it, they should star
 this task from a session that provides Trellis session identity.
 
 **Your job**: help them populate \`.trellis/spec/\` with the team's real
-coding conventions. Every future AI session — this project's
-\`trellis-implement\` and \`trellis-check\` sub-agents — auto-loads spec files
-listed in per-task jsonl manifests. Empty spec = sub-agents write generic
-code. Real spec = sub-agents match the team's actual patterns.
+coding conventions. The \`trellis-implement\` agent reads these specs before it
+writes code. Empty spec = generic code. Real spec = code that matches the
+team's actual patterns.
 
 Don't dump instructions. Open with a short greeting, figure out if the repo
 has any existing convention docs (CLAUDE.md, AGENTS.md, etc.), and drive
@@ -500,13 +499,11 @@ is a separate conversation, not a bootstrap concern.
 
 ## Quick explainer of the runtime (share when they ask "why do we need spec at all")
 
-- Every AI coding task spawns two sub-agents: \`trellis-implement\` (writes
-  code) and \`trellis-check\` (verifies quality).
-- Each task has \`implement.jsonl\` / \`check.jsonl\` manifests listing which
-  spec files to load.
-- The platform hook auto-injects those spec files + the task's \`prd.md\`
-  into every sub-agent prompt, so the sub-agent codes/reviews per team
-  conventions without anyone pasting them manually.
+- Medium and large coding tasks dispatch a \`trellis-implement\` sub-agent to
+  write the code.
+- The sub-agent reads \`prd.md\`, \`design.md\` / \`implement.md\` if present, and
+  the relevant \`.trellis/spec/<package>/<layer>/index.md\` itself, so it codes
+  per team conventions without anyone pasting them manually.
 - Source of truth: \`.trellis/spec/\`. That's why filling it well now pays
   off forever.
 
@@ -665,36 +662,31 @@ Trellis is a workflow layer over Claude Code that keeps AI
 agents consistent with project-specific conventions instead of writing generic
 code every session.
 
-- **Three phases**: Plan (brainstorm → \`prd.md\`) → Execute (code + check) →
+- **Three phases**: Plan (brainstorm → \`prd.md\`) → Execute (code + review) →
   Finish (capture + wrap). Full reference: \`.trellis/workflow.md\`.
 - **Task lifecycle**: planning → in_progress → done → archive, under
   \`.trellis/tasks/\`.
 - **Core slash commands**:
   - \`/trellis:continue\` — resume the current session's active task
   - \`/trellis:finish-work\` — wrap up a finished task
-  - \`/trellis:start\` — session boot from scratch (not needed here; the
-    SessionStart hook does its job automatically)
 
 ### 2. Runtime mechanics (explain when they ask "how does it know what to do")
 
 - **SessionStart hook** runs \`get_context.py\` and injects identity, git
-  status, session active task, active tasks, and workflow phase into the AI
-  conversation at every session start.
-- **\`<workflow-state>\` tag** is auto-injected with every user message,
-  carrying the current task + phase hint.
-- **\`/trellis:continue\`** loads the Phase Index, reads \`prd.md\` + recent
-  activity, and routes to the right skill (\`trellis-brainstorm\` for planning,
-  \`trellis-implement\` for coding, \`trellis-check\` for verification).
-- **\`trellis-implement\` sub-agent** is spawned when code needs to be written.
-  The platform hook reads \`{TASK_DIR}/implement.jsonl\` and auto-injects those
-  spec files + \`prd.md\` into the sub-agent's prompt so it codes per project
-  conventions.
-- **\`trellis-check\` sub-agent** follows the same pattern with \`check.jsonl\`
-  — reviews changes against specs, auto-fixes issues, runs lint/typecheck.
+  status, session active task, and active tasks into the AI conversation at
+  every session start.
+- **\`/trellis:continue\`** reads \`prd.md\` + recent activity and routes to the
+  right skill (\`trellis-brainstorm\` for planning, the \`trellis-relay\` skill
+  for coding).
+- **\`trellis-implement\` sub-agent** is dispatched for medium and large tasks.
+  Its prompt starts with the task path; it reads \`prd.md\`, \`design.md\` /
+  \`implement.md\` if present, and the relevant spec index itself, so it codes
+  per project conventions.
+- **Final review** runs in the main session with the \`trellis-check\` checklist
+  — reads the diff against acceptance and specs, runs lint and tests.
 
 File layout (mention when they ask "where does what live"):
 - \`.trellis/.runtime/sessions/<session>.json\` — session active-task state, gitignored
-- \`.trellis/tasks/<task>/{implement,check}.jsonl\` — per-task context manifests
 - \`.trellis/spec/\` — project-wide conventions (source of truth)
 - \`.trellis/workspace/${developer}/journal-*.md\` — their session log,
   rotated at ~2000 lines

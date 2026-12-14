@@ -321,7 +321,7 @@ describe("resolvePlaceholders", () => {
 describe("template collectors", () => {
   const ctx = AI_TOOLS["claude-code"].templateContext;
 
-  it("resolveCommands drops `start` on a hook-backed agent platform", () => {
+  it("resolveCommands returns the command templates and ships no `start`", () => {
     const names = resolveCommands(ctx).map((c) => c.name);
     expect(names).not.toContain("start");
     expect(names).toContain("finish-work");
@@ -358,6 +358,9 @@ describe("template collectors", () => {
     );
     expect(files.has(".claude/skills/trellis-check/SKILL.md")).toBe(true);
     expect(files.has(".claude/skills/trellis-meta/SKILL.md")).toBe(true);
+    expect(files.has(".claude/skills/trellis-relay/SKILL.md")).toBe(true);
+    // before-dev folded into the implement agent; the skill no longer ships.
+    expect(files.has(".claude/skills/trellis-before-dev/SKILL.md")).toBe(false);
   });
 
   it("renderTemplateMap rewrites python3 across every entry", () => {

@@ -123,39 +123,46 @@ After implementation:
 
 ---
 
-## Cross-Platform Template Consistency
+## Rendered Template Consistency
 
-In Trellis, command templates (e.g., `record-session.md`) exist in **multiple platforms** with identical or near-identical content. This is a cross-layer boundary.
+In Trellis, a command or skill template is written from `src/templates/common/`
+into `.claude/` through `resolvePlaceholders()`. The rendered output is what the
+user runs, so a template change is a cross-layer boundary: the source, the
+rendered file, and the hash tracked in `.trellis/.template-hashes.json` all have
+to agree.
 
-### Checklist: After Modifying Any Command Template
+### Checklist: After Modifying A Command Or Skill Template
 
-- [ ] Find all platforms with the same command: `find src/templates/*/commands/trellis/ -name "<command>.*"`
-- [ ] Update all platform copies (Markdown `.md` and TOML `.toml`)
-- [ ] For Gemini TOML: adapt line continuations (`\\` vs `\`) and triple-quoted strings
-- [ ] Run `/trellis:check-cross-layer` to verify nothing was missed
-
-**Real-world example**: Updated `record-session.md` in Claude to use `--mode record`, but forgot iFlow, Kilo, OpenCode, and Gemini — caught by cross-layer check.
+- [ ] Check the rendered file matches the source: run `trellis update --dry-run`
+      and confirm it reports `Already up to date!` after a build + init
+- [ ] Confirm every placeholder resolves in both the init path and the update
+      `collectTemplates` path (see `platform-integration.md` → "Template
+      placeholder not resolved in collectTemplates")
+- [ ] Confirm the installed hash was refreshed so the next update does not
+      re-flag the file
+- [ ] Run the spec's check for the area you changed (e.g. `/trellis:check`)
 
 ---
 
 ## Generated Runtime Template Upgrade Consistency
 
 Some generated files are both documentation and runtime input. In Trellis,
-`.trellis/workflow.md` is parsed by `get_context.py`, `workflow_phase.py`,
-SessionStart filters, and per-turn hooks. Template changes must be validated
-against both fresh init and upgrade paths.
+`.trellis/workflow.md` is parsed by `get_context.py` and `workflow_phase.py`
+(Phase Index range, `#### N.M` step headings, section boundaries). Template
+changes must be validated against both fresh init and upgrade paths.
 
 ### Checklist: After Modifying A Runtime-Parsed Template
 
-- [ ] Identify every runtime parser that reads the template, not just the file
+- [ ] Identify every runtime parser that reads the template, not just the
       writer that installs it
 - [ ] Check whether relevant syntax lives outside obvious managed regions
-      such as tag blocks
+      such as step headings or section boundaries
 - [ ] Verify fresh `init` output and a versioned `update` scenario that writes
       the older `.trellis/.version`
 - [ ] Add an upgrade regression using an older pristine template fixture, then
       assert the installed file reaches the current packaged shape
 - [ ] Update the backend spec that owns the runtime contract
+      (`workflow-state-contract.md`)
 
 ---
 
@@ -178,19 +185,17 @@ release line.
       not a rendering bug
 
 **Real-world example**: A beta-only task workflow change documented
-`prd.md` + `design.md` + `implement.md`, task-creation consent, and Codex
-mode banners under root `start/` and `advanced/` paths. The docs site then
-served 0.6 beta behavior under the Release selector. The fix was to restore root
-release docs, move the 0.6 content to `beta/` and `zh/beta/`, and add a grep
-audit for beta markers against the root release tree.
+`prd.md` + `design.md` + `implement.md` and task-creation consent under root
+`start/` and `advanced/` paths. The docs site then served 0.6 beta behavior
+under the Release selector. The fix was to restore root release docs, move the
+0.6 content to `beta/` and `zh/beta/`, and add a grep audit for beta markers
+against the root release tree.
 
-**Real-world example**: Codex inline mode changed workflow platform markers from
-`[Codex]` / `[Kilo, Antigravity, Windsurf]` to `[codex-sub-agent]` /
-`[codex-inline, Kilo, Antigravity, Windsurf]`. Fresh init was correct, but
-`trellis update` only merged `[workflow-state:*]` blocks and preserved stale
-markers outside those blocks. Result: upgraded projects got new hook scripts
-but old workflow routing, so `get_context.py --mode phase --platform codex`
-could return empty Phase 2.1 detail.
+**Real-world example**: A workflow heading rename left `get_context.py --mode
+phase` returning empty step detail after upgrade, because `trellis update` had
+merged only one managed region and preserved the stale heading outside it. That
+is why `workflow.md` is updated as one whole file (see
+`workflow-state-contract.md` → "Update boundary").
 
 ---
 

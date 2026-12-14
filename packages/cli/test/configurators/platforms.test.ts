@@ -31,6 +31,7 @@ import {
 const BUNDLED_SKILL_NAMES = [
   "trellis-channel",
   "trellis-meta",
+  "trellis-relay",
   "trellis-session-insight",
   "trellis-spec-bootstrap",
 ];
@@ -406,8 +407,7 @@ describe("configurePlatform", () => {
 
     const ctx = AI_TOOLS["claude-code"].templateContext;
 
-    // Commands (plain md, no frontmatter). Claude is agent-capable + has hooks
-    // → no start.md.
+    // Commands (plain md, no frontmatter) come from common/commands/.
     const commandsDir = path.join(tmpDir, ".claude", "commands", "trellis");
     const actualCommandFiles = fs
       .readdirSync(commandsDir)
@@ -418,7 +418,6 @@ describe("configurePlatform", () => {
         .map((c) => `${c.name}.md`)
         .sort(),
     );
-    expect(actualCommandFiles).not.toContain("start.md");
 
     // Skills (SKILL.md with frontmatter)
     const skillsRoot = path.join(tmpDir, ".claude", "skills");
@@ -441,6 +440,14 @@ describe("configurePlatform", () => {
     expect(fs.existsSync(path.join(skillsRoot, SPEC_BOOTSTRAP_REFERENCE))).toBe(
       true,
     );
+
+    // trellis-relay ships as a bundled skill and states its default models.
+    const relaySkill = fs.readFileSync(
+      path.join(skillsRoot, "trellis-relay", "SKILL.md"),
+      "utf-8",
+    );
+    expect(relaySkill).toContain("implement_model: sonnet");
+    expect(relaySkill).toContain("plan_review_model: fable");
   });
 
   it("does not throw for any platform", async () => {

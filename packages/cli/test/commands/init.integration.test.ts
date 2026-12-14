@@ -728,8 +728,8 @@ describe("init() integration", () => {
 
   // GitHub issue #267 — Windows users silently lose SessionStart injection
   // because Python cold start exceeds the historical 10s timeout. Defaults
-  // were bumped to 30s (SessionStart) / 15s (UserPromptSubmit). This guards
-  // against future drift on the most common install path.
+  // were bumped to 30s. This guards against future drift on the most common
+  // install path. The per-turn hook was removed, so only SessionStart remains.
   it("#19 init writes bumped hook timeouts (issue #267)", async () => {
     await init({ yes: true, claude: true });
 
@@ -738,7 +738,6 @@ describe("init() integration", () => {
     ) as {
       hooks: {
         SessionStart: { hooks: { timeout: number }[] }[];
-        UserPromptSubmit: { hooks: { timeout: number }[] }[];
       };
     };
 
@@ -747,11 +746,7 @@ describe("init() integration", () => {
         expect(hook.timeout).toBeGreaterThanOrEqual(30);
       }
     }
-    for (const entry of settings.hooks.UserPromptSubmit) {
-      for (const hook of entry.hooks) {
-        expect(hook.timeout).toBeGreaterThanOrEqual(15);
-      }
-    }
+    expect(Object.keys(settings.hooks)).toEqual(["SessionStart"]);
   });
 
   // ===========================================================================

@@ -9,7 +9,6 @@ import path from "node:path";
 import type { TemplateContext } from "../types/ai-tools.js";
 import { ensureDir, writeFile } from "../utils/file-writer.js";
 import {
-  type CommonTemplate,
   getBundledSkillTemplates,
   getCommandTemplates,
   getSkillTemplates,
@@ -186,18 +185,14 @@ export function resolvePlaceholders(
 
 /** Skill description registry — maps template name to auto-trigger description. */
 const SKILL_DESCRIPTIONS: Record<string, string> = {
-  start:
-    "Initializes an AI development session by reading workflow guides, developer identity, git status, active tasks, and project guidelines from .trellis/. Classifies incoming tasks and routes to brainstorm, direct edit, or task workflow. Use when beginning a new coding session, resuming work, starting a new task, or re-establishing project context.",
   continue:
     "Resume work on the current task. Loads the workflow Phase Index, figures out which phase/step to pick up at, then pulls the step-level detail via get_context.py --mode phase. Use when coming back to an in-progress task and you need to know what to do next.",
   "finish-work":
     "Wrap up the current session: verify quality gate passed, remind user to commit, archive completed tasks, and record session progress to the developer journal. Use when done coding and ready to end the session.",
-  "before-dev":
-    "Discovers and injects project-specific coding guidelines from .trellis/spec/ before implementation begins. Reads spec indexes, pre-development checklists, and shared thinking guides for the target package. Use when starting a new coding task, before writing any code, switching to a different package, or needing to refresh project conventions and standards.",
   brainstorm:
-    "Guides collaborative requirements discovery before implementation. Creates task directory, seeds PRD, asks high-value questions one at a time, researches technical choices, and converges on MVP scope. Use when requirements are unclear, there are multiple valid approaches, or the user describes a new feature or complex task.",
+    "Turns a request into requirements and a plan: creates the task, seeds the PRD, asks the open user-owned decisions with recommendations, and converges on scope. Use when requirements are unclear, several approaches are valid, or the user describes a new feature or larger change.",
   check:
-    "Comprehensive quality verification: spec compliance, lint, type-check, tests, cross-layer data flow, code reuse, and consistency checks. Use when code is written and needs quality verification, before committing changes, or to catch context drift during long sessions.",
+    "Final review checklist for the main session: reads the actual diff against the task acceptance criteria and specs, runs lint, type-check, and tests, and checks scope discipline. Use once the change is done, before accepting it.",
   "break-loop":
     "Deep bug analysis to break the fix-forget-repeat cycle. Analyzes root cause category, why fixes failed, prevention mechanisms, and captures knowledge into specs. Use after fixing a bug to prevent the same class of bugs.",
   "update-spec":
@@ -240,29 +235,10 @@ export interface ResolvedSkillFile {
 }
 
 /**
- * Filter command templates based on platform capabilities.
- *
- * `start.md` is stripped only on platforms that are BOTH `agentCapable` AND
- * `hasHooks` — Claude Code has a SessionStart hook that auto-injects the
- * workflow overview, so a user-facing `start` would be redundant.
- */
-function filterCommands(
-  templates: CommonTemplate[],
-  ctx: TemplateContext,
-): CommonTemplate[] {
-  if (ctx.agentCapable && ctx.hasHooks) {
-    return templates.filter((t) => t.name !== "start");
-  }
-  return templates;
-}
-
-/**
  * Resolve command templates as plain commands (no wrapping).
- *
- * `start` is filtered out on agent-capable platforms.
  */
 export function resolveCommands(ctx: TemplateContext): ResolvedTemplate[] {
-  return filterCommands(getCommandTemplates(), ctx).map((tmpl) => ({
+  return getCommandTemplates().map((tmpl) => ({
     name: tmpl.name,
     content: resolvePlaceholders(tmpl.content, ctx),
   }));

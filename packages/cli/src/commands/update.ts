@@ -35,6 +35,7 @@ import {
 import { compareVersions } from "../utils/compare-versions.js";
 import { toPosix } from "../utils/posix.js";
 import { setupProxy } from "../utils/proxy.js";
+import { writeFileAtomic } from "../utils/atomic-write.js";
 import { emptyTaskJson } from "../utils/task-json.js";
 
 // Import templates for comparison
@@ -647,6 +648,121 @@ function preserveExistingClaudeStatusLine(
   } catch {
     // Invalid local JSON is handled by the normal conflict path.
   }
+}
+
+/**
+ * Hook scripts this release deletes. A stale `.claude/settings.json` entry that
+ * still points at one of them makes `python3` exit 2 on every prompt or Agent
+ * call, and Claude Code treats a failing hook as blocking. So the entries are
+ * scrubbed here instead of waiting for the migration delete pass.
+ */
+const RETIRED_CLAUDE_HOOK_SCRIPTS = [
+  ".claude/hooks/inject-workflow-state.py",
+  ".claude/hooks/inject-subagent-context.py",
+] as const;
+
+function commandReferencesRetiredHook(command: string): boolean {
+  const trimmed = command.trim();
+  if (trimmed.length === 0) return false;
+  // Trellis hook commands are `<python-cmd> <script-path>`; compare the last
+  // token so a user command that merely mentions the path in an argument does
+  // not match. Absolute-path variants are accepted.
+  const tokens = trimmed.split(/\s+/);
+  const lastToken = tokens[tokens.length - 1].replace(/^["']|["']$/g, "");
+  return RETIRED_CLAUDE_HOOK_SCRIPTS.some(
+    (script) => lastToken === script || lastToken.endsWith(`/${script}`),
+  );
+}
+
+/**
+ * Remove hook entries that reference a retired Trellis hook script from
+ * `.claude/settings.json`, then drop matcher groups / events / the `hooks` key
+ * that became empty. Every other hook entry and every non-`hooks` key is left
+ * untouched. Runs whether or not the file was hash-modified; a missing file or
+ * invalid JSON is skipped (invalid JSON warns to stderr).
+ *
+ * Returns the number of removed hook entries.
+ */
+export function scrubRetiredClaudeHookEntries(cwd: string): number {
+  const settingsPath = path.join(cwd, CLAUDE_SETTINGS_PATH);
+  if (!fs.existsSync(settingsPath)) return 0;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
+  } catch {
+    console.warn(
+      chalk.yellow(
+        `Warning: could not parse ${CLAUDE_SETTINGS_PATH}; stale Trellis hook entries were left in place. Remove any entry that calls ${RETIRED_CLAUDE_HOOK_SCRIPTS.join(" or ")} by hand.`,
+      ),
+    );
+    return 0;
+  }
+
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return 0;
+  }
+  const root = parsed as Record<string, unknown>;
+  const hooks = root.hooks;
+  if (hooks === null || typeof hooks !== "object" || Array.isArray(hooks)) {
+    return 0;
+  }
+
+  const hooksObj = hooks as Record<string, unknown>;
+  let removed = 0;
+
+  for (const eventName of Object.keys(hooksObj)) {
+    const eventArr = hooksObj[eventName];
+    if (!Array.isArray(eventArr)) continue;
+
+    const keptEvent: unknown[] = [];
+    for (const entry of eventArr) {
+      if (entry === null || typeof entry !== "object") {
+        keptEvent.push(entry);
+        continue;
+      }
+      const matcherBlock = entry as Record<string, unknown>;
+      const inner = matcherBlock.hooks;
+      if (!Array.isArray(inner)) {
+        keptEvent.push(entry);
+        continue;
+      }
+      const keptInner = inner.filter((sub) => {
+        const command =
+          sub !== null && typeof sub === "object"
+            ? (sub as Record<string, unknown>).command
+            : undefined;
+        if (
+          typeof command === "string" &&
+          commandReferencesRetiredHook(command)
+        ) {
+          removed++;
+          return false;
+        }
+        return true;
+      });
+      if (keptInner.length === 0) {
+        // Whole matcher group became empty — drop it.
+        continue;
+      }
+      keptEvent.push({ ...matcherBlock, hooks: keptInner });
+    }
+
+    if (keptEvent.length === 0) {
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+      delete hooksObj[eventName];
+    } else {
+      hooksObj[eventName] = keptEvent;
+    }
+  }
+
+  if (removed === 0) return 0;
+
+  if (Object.keys(hooksObj).length === 0) {
+    delete root.hooks;
+  }
+  writeFileAtomic(settingsPath, `${JSON.stringify(root, null, 2)}\n`);
+  return removed;
 }
 
 function preserveExistingRegistryConfig(cwd: string, template: string): string {
@@ -2453,6 +2569,20 @@ export async function update(options: UpdateOptions): Promise<void> {
   if (backupDir) {
     console.log(
       chalk.gray(`\nBackup created: ${path.relative(cwd, backupDir)}/`),
+    );
+  }
+
+  // Scrub stale Trellis hook entries from `.claude/settings.json` before any
+  // migration deletes the scripts they call. A stale entry pointing at a
+  // missing script makes Claude Code block every prompt / Agent call, and the
+  // settings file is often user-modified, so the normal template path will not
+  // touch it. Runs regardless of hash state; user-owned entries are preserved.
+  const scrubbedHooks = scrubRetiredClaudeHookEntries(cwd);
+  if (scrubbedHooks > 0) {
+    console.log(
+      chalk.cyan(
+        `\nRemoved ${scrubbedHooks} obsolete Trellis hook entr${scrubbedHooks === 1 ? "y" : "ies"} from ${CLAUDE_SETTINGS_PATH}`,
+      ),
     );
   }
 

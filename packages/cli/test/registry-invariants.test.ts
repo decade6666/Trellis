@@ -81,32 +81,23 @@ describe("registry internal consistency", () => {
 // UserPromptSubmit breadcrumb wiring (workflow-enforcement-v2)
 // =============================================================================
 
-describe("UserPromptSubmit hook wiring", () => {
-  /** Map from template config path to (parser, event name) */
-  const PLATFORM_HOOK_CONFIGS = [
-    {
-      platform: "claude",
-      path: "claude/settings.json",
-      event: "UserPromptSubmit",
-    },
-  ] as const;
-
-  for (const { platform, path, event } of PLATFORM_HOOK_CONFIGS) {
-    it(`${platform} hook config contains ${event} referencing inject-workflow-state.py`, async () => {
-      const fs = await import("node:fs");
-      const { dirname, join } = await import("node:path");
-      const { fileURLToPath } = await import("node:url");
-      const __filename = fileURLToPath(import.meta.url);
-      const templatesRoot = join(dirname(__filename), "..", "src", "templates");
-      const raw = fs.readFileSync(join(templatesRoot, path), "utf-8");
-      const parsed = JSON.parse(raw) as {
-        hooks?: Record<string, unknown>;
-      };
-      expect(parsed.hooks).toBeDefined();
-      expect(Object.keys(parsed.hooks ?? {})).toContain(event);
-      expect(raw).toContain("inject-workflow-state.py");
-    });
-  }
+describe("SessionStart hook wiring", () => {
+  it("claude settings configures only SessionStart, invoking session-start.py", async () => {
+    const fs = await import("node:fs");
+    const { dirname, join } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const __filename = fileURLToPath(import.meta.url);
+    const templatesRoot = join(dirname(__filename), "..", "src", "templates");
+    const raw = fs.readFileSync(join(templatesRoot, "claude/settings.json"), "utf-8");
+    const parsed = JSON.parse(raw) as {
+      hooks?: Record<string, unknown>;
+    };
+    expect(parsed.hooks).toBeDefined();
+    expect(Object.keys(parsed.hooks ?? {})).toEqual(["SessionStart"]);
+    expect(raw).toContain("session-start.py");
+    expect(raw).not.toContain("inject-workflow-state.py");
+    expect(raw).not.toContain("inject-subagent-context.py");
+  });
 });
 
 // Every `start` / `continue` command renders phase content with

@@ -1,8 +1,9 @@
 /**
  * Shared hook templates — Trellis' Claude Code Python hook scripts.
  *
- * These scripts read only from .trellis/ paths (JSONL, prd.md, spec/) and
- * have no placeholders. They are written as-is to `.claude/hooks/`.
+ * These scripts read only from .trellis/ paths (workflow.md, spec/, session
+ * runtime state) and have no placeholders. They are written as-is to
+ * `.claude/hooks/`.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -23,10 +24,7 @@ export interface HookScript {
   content: string;
 }
 
-export type SharedHookName =
-  | "session-start.py"
-  | "inject-workflow-state.py"
-  | "inject-subagent-context.py";
+export type SharedHookName = "session-start.py";
 
 export type SharedHookPlatform = "claude";
 
@@ -35,10 +33,10 @@ export type SharedHookPlatform = "claude";
  * shared-hook distribution. `collectSharedHooks` reads this table, and both
  * `trellis init` and `trellis update` consume the map it returns.
  *
- * Claude Code is the only supported platform:
- * - `session-start.py` — SessionStart (startup / clear / compact).
- * - `inject-workflow-state.py` — UserPromptSubmit per-turn breadcrumb.
- * - `inject-subagent-context.py` — PreToolUse `Task|Agent` prompt mutation.
+ * Claude Code is the only supported platform, and it installs exactly one
+ * hook: `session-start.py` (SessionStart, on startup / clear / compact). It
+ * injects a compact orientation payload; per-turn and sub-agent prompt
+ * mutation are gone by design.
  *
  * Claude Code `statusLine` is intentionally not installed by default. Users can
  * add their own statusLine command in `.claude/settings.json`, or opt in to the
@@ -49,11 +47,7 @@ export const SHARED_HOOKS_BY_PLATFORM: Record<
   SharedHookPlatform,
   readonly SharedHookName[]
 > = {
-  claude: [
-    "session-start.py",
-    "inject-workflow-state.py",
-    "inject-subagent-context.py",
-  ],
+  claude: ["session-start.py"],
 };
 
 /**

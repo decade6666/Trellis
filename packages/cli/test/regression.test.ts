@@ -2233,10 +2233,11 @@ describe("regression: hook JSON format (beta.7)", () => {
 
   it("[beta.7] hook commands use {{PYTHON_CMD}} placeholder (not hardcoded python3)", () => {
     const settings = JSON.parse(claudeSettingsTemplate);
-    const allHookEntries = [
-      ...settings.hooks.SessionStart,
-      ...settings.hooks.PreToolUse,
-    ];
+    // Only the SessionStart hook survives the lean workflow: the per-turn and
+    // sub-agent hooks are gone.
+    expect(settings.hooks.PreToolUse).toBeUndefined();
+    expect(settings.hooks.UserPromptSubmit).toBeUndefined();
+    const allHookEntries = [...settings.hooks.SessionStart];
     for (const entry of allHookEntries) {
       for (const hook of entry.hooks) {
         expect(hook.command).toContain("{{PYTHON_CMD}}");
@@ -2697,8 +2698,6 @@ describe("regression: current-task path normalization", () => {
   const claudeSessionStart = getSharedHookScripts().find(
     (hook) => hook.name === "session-start.py",
   )?.content;
-  const firstReplyNoticeSentence =
-    "Trellis SessionStart 已注入：workflow、当前任务状态、开发者身份、git 状态、active tasks、spec 索引已加载。";
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "trellis-current-task-"));
@@ -3979,17 +3978,19 @@ describe("regression: current-task path normalization", () => {
       JSON.stringify({ cwd: tmpDir, session_id: "session-a" }),
     );
 
-    expect(claudeOutput).toContain("Status: IN_PROGRESS");
-    expect(claudeOutput).not.toContain("STALE POINTER");
+    // A backslash task ref must normalize to the same directory, so the
+    // payload reports the real status instead of a stale pointer.
+    expect(claudeOutput).toContain("status=in_progress");
+    expect(claudeOutput).not.toContain("stale pointer");
 
     const claudePayload = JSON.parse(claudeOutput) as {
       hookSpecificOutput: { additionalContext: string };
     };
     expect(claudePayload.hookSpecificOutput.additionalContext).toContain(
-      "Status: IN_PROGRESS",
+      "status=in_progress",
     );
     expect(claudePayload.hookSpecificOutput.additionalContext).not.toContain(
-      "STALE POINTER",
+      "stale pointer",
     );
   });
 
@@ -4147,16 +4148,10 @@ describe("regression: current-task path normalization", () => {
   });
 
   // ---------------------------------------------------------------------
-  // SessionStart update reminder. `_get_update_hint` (now public as
-  // `get_update_hint`) computed "Trellis update available: X -> Y, run trellis
-  // update" for months, but its only caller was `output_text()` — the
-  // get_context.py text path. The hook
-  // built its own payload and never went through it, so on hook-driven
-  // platforms the reminder was silent: this repo sat on .trellis/.version
-  // 0.6.2 against an installed 0.6.7 CLI while `.trellis/.runtime/` held six
-  // codex_* update markers and not one claude_* marker. The hint now rides the
-  // <first-reply-notice> block, the payload's existing "say it in the first
-  // visible reply" channel, so it reaches the user and not just the model.
+  // SessionStart update reminder. `get_update_hint` computes "Trellis update
+  // available: X -> Y, run trellis update". The lean workflow dropped the
+  // first-reply-notice block, so the hint now rides a plain `Update:` line at
+  // the top of `<session-context>`, where the model reads it first.
   //
   // The fake `trellis` CLI below is a shell script on PATH. Windows
   // CreateProcess resolves a bare command name against .exe only, so
@@ -4211,34 +4206,6 @@ describe("regression: current-task path normalization", () => {
     return payload.hookSpecificOutput.additionalContext;
   }
 
-  function firstReplyNotice(context: string): string {
-    const closingTag = "</first-reply-notice>";
-    const start = context.indexOf("<first-reply-notice>");
-    const end = context.indexOf(closingTag);
-    expect(start, "payload should carry a first-reply notice").toBeGreaterThan(
-      -1,
-    );
-    expect(end).toBeGreaterThan(start);
-    return context.slice(start, end + closingTag.length);
-  }
-
-  // The notice exactly as it shipped before the update reminder existed. A
-  // project that is up to date must still emit these bytes and nothing else —
-  // no empty block, no placeholder line. Comparing two runs of the same build
-  // cannot catch a line that is added unconditionally, so this is pinned.
-  const NOTICE_WITHOUT_UPDATE_HINT = [
-    "<first-reply-notice>",
-    "On the first visible assistant reply in this session, briefly acknowledge that Trellis SessionStart context loaded.",
-    "Choose the acknowledgment language in this order:",
-    "1. Use the language of the user's current request (the user message that triggered this reply).",
-    "2. If that request has no clear natural language, use an explicitly established project communication language.",
-    "3. If neither provides a language, output the language-neutral fallback exactly: `Trellis SessionStart ✓`.",
-    "Continue directly with the user's request after the acknowledgment.",
-    "The acknowledgment must not alter the language used for the remainder of the response.",
-    "This notice is one-shot: do not repeat it after the first visible assistant reply in this session.",
-    "</first-reply-notice>",
-  ].join("\n");
-
   function updateMarkerPath(sessionId: string): string {
     return path.join(
       tmpDir,
@@ -4249,7 +4216,7 @@ describe("regression: current-task path normalization", () => {
   }
 
   it.skipIf(isWindows)(
-    "[session-update-hint] a stale .trellis/.version reaches the user through the first-reply notice",
+    "[session-update-hint] a stale .trellis/.version reaches the user through the Update line",
     () => {
       setupTaskRepo();
       writeClaudeSessionStartHook();
@@ -4258,13 +4225,12 @@ describe("regression: current-task path normalization", () => {
 
       const context = sessionStartContext("update-stale", fakeCli);
 
-      // Inside the notice, not merely somewhere in the payload: a hint the
-      // assistant is not told to say out loud never reaches the maintainer.
-      expect(firstReplyNotice(context)).toContain(
-        "Trellis update available: 0.5.0 -> 0.5.9, run trellis update",
-      );
-      expect(firstReplyNotice(context)).toContain(
-        "on its own line in that same reply",
+      // Inside <session-context>, not merely somewhere in the payload.
+      const sessionBlock =
+        /<session-context>([\s\S]*?)<\/session-context>/.exec(context)?.[1] ??
+        "";
+      expect(sessionBlock).toContain(
+        "Update: Trellis update available: 0.5.0 -> 0.5.9, run trellis update",
       );
       expect(trellisCliCallCount()).toBe(1);
     },
@@ -4277,15 +4243,14 @@ describe("regression: current-task path normalization", () => {
       writeClaudeSessionStartHook();
       const fakeCli = writeFakeTrellisCli(REPORTS_0_5_9);
 
-      // No .trellis/.version: the hint path cannot produce anything, so this
-      // is the payload exactly as it was shipped before the change.
+      // No .trellis/.version: the hint path cannot produce anything.
       const baseline = sessionStartContext("update-baseline", fakeCli);
 
       writeProjectFile(path.join(".trellis", ".version"), "0.6.0\n");
       const upToDate = sessionStartContext("update-current", fakeCli);
 
       expect(baseline).not.toContain("Trellis update available");
-      expect(firstReplyNotice(upToDate)).toBe(NOTICE_WITHOUT_UPDATE_HINT);
+      expect(upToDate).not.toContain("Trellis update available");
       expect(upToDate).toBe(baseline);
     },
   );
@@ -4333,8 +4298,8 @@ describe("regression: current-task path normalization", () => {
 
       for (const context of [afterFailure, afterTimeout]) {
         expect(context).not.toContain("Trellis update available");
-        expect(context).toContain("<first-reply-notice>");
-        expect(context).toContain("<task-status>");
+        expect(context).toContain("<session-context>");
+        expect(context).toContain("Current task:");
       }
       // A probe that never produced an answer must not burn the marker.
       expect(fs.existsSync(updateMarkerPath("update-fail"))).toBe(false);
@@ -4353,11 +4318,11 @@ describe("regression: current-task path normalization", () => {
     const context = sessionStartContext("update-unreadable");
 
     expect(context).not.toContain("Trellis update available");
-    expect(context).toContain("<first-reply-notice>");
-    expect(context).toContain("<task-status>");
+    expect(context).toContain("<session-context>");
+    expect(context).toContain("Current task:");
   });
 
-  it("[#412] shared context includes an adaptive one-shot notice without changing payload shape", () => {
+  it("[#412] shared context emits only hookSpecificOutput with a compact task/spec/workflow payload", () => {
     setupTaskRepo();
 
     writeProjectFile(
@@ -4369,17 +4334,13 @@ describe("regression: current-task path normalization", () => {
       runPython(path.join(".claude", "hooks", "session-start.py")),
     ) as {
       hookSpecificOutput: { hookEventName: string; additionalContext: string };
-      additional_context: string;
+      additional_context?: string;
     };
 
-    expect(Object.keys(sharedPayload)).toEqual([
-      "hookSpecificOutput",
-      "additional_context",
-    ]);
-    expect(sharedPayload.additional_context).toBe(
-      sharedPayload.hookSpecificOutput.additionalContext,
-    );
-
+    // Claude Code reads only hookSpecificOutput; the legacy top-level mirror
+    // doubled the payload and was removed with the non-Claude platforms.
+    expect(Object.keys(sharedPayload)).toEqual(["hookSpecificOutput"]);
+    expect(sharedPayload).not.toHaveProperty("additional_context");
     expect(Object.keys(sharedPayload.hookSpecificOutput)).toEqual([
       "hookEventName",
       "additionalContext",
@@ -4388,40 +4349,22 @@ describe("regression: current-task path normalization", () => {
 
     const ctx = sharedPayload.hookSpecificOutput.additionalContext;
     expect(ctx.startsWith("<session-context>")).toBe(true);
-    expect(ctx).toContain("Trellis compact SessionStart context");
-    expect(ctx).toContain("<first-reply-notice>");
-    expect(ctx).toContain("the user's current request");
-    expect(ctx).toContain("the user message that triggered this reply");
-    expect(ctx).toContain("has no clear natural language");
-    expect(ctx).toContain(
-      "explicitly established project communication language",
-    );
-    expect(ctx).toContain("Trellis SessionStart ✓");
-    expect(ctx).toContain("Continue directly with the user's request");
-    expect(ctx).toContain(
-      "must not alter the language used for the remainder of the response",
-    );
-    expect(ctx).toContain("This notice is one-shot");
-    expect(ctx.indexOf("the user's current request")).toBeLessThan(
-      ctx.indexOf("explicitly established project communication language"),
-    );
-    expect(
-      ctx.indexOf("explicitly established project communication language"),
-    ).toBeLessThan(ctx.indexOf("Trellis SessionStart ✓"));
-    expect(ctx.indexOf("<first-reply-notice>")).toBeLessThan(
-      ctx.indexOf("<current-state>"),
-    );
-    expect(ctx).toContain("<current-state>");
+    expect(ctx).toContain("Current task:");
+    expect(ctx).toContain("Spec indexes:");
     expect(ctx).toContain("<trellis-workflow>");
-    expect(ctx).toContain("<guidelines>");
-    expect(ctx).toContain("<task-status>");
-    expect(ctx).not.toContain("say once in Chinese");
-    expect(ctx).not.toContain("exactly one short Chinese sentence");
-    expect(ctx).not.toContain(firstReplyNoticeSentence);
+    // Removed lean-workflow payload parts must not come back.
+    expect(ctx).not.toContain("<first-reply-notice>");
+    expect(ctx).not.toContain("<current-state>");
+    expect(ctx).not.toContain("<guidelines>");
+    expect(ctx).not.toContain("<task-status>");
   });
 
   it("[#240] SessionStart output uses compact context without generic sub-agent notice", () => {
     setupTaskRepo();
+    writeProjectFile(
+      path.join(".trellis", "workflow.md"),
+      templateWorkflowMd(),
+    );
     writeProjectFile(
       path.join(".claude", "hooks", "session-start.py"),
       expectTemplateContent(claudeSessionStart, "claude session-start"),
@@ -4439,15 +4382,21 @@ describe("regression: current-task path normalization", () => {
     const ctx = payload.hookSpecificOutput.additionalContext;
     expect(payload.hookSpecificOutput.hookEventName).toBe("SessionStart");
     expect(ctx.startsWith("<session-context>")).toBe(true);
-    expect(ctx).toContain("Trellis compact SessionStart context");
-    expect(ctx).toContain("Task context order for implementation/check");
-    expect(ctx).toContain("design.md if present");
+    expect(ctx).toContain("Current task:");
+    expect(ctx).toContain("<trellis-workflow>");
+    // The Phase Index is the workflow summary; step bodies do not load here.
+    expect(ctx).toContain("## Phase Index");
+    expect(ctx).not.toContain("#### 1.1");
     expect(ctx).not.toContain("<sub-agent-notice>");
   });
 
   it("[workflow-v2] shared session-start summarizes in-progress context without auto-dispatch approval", () => {
     setupTaskRepo();
     writeSessionContext("claude_session-a", ".trellis/tasks/issue-106");
+    writeProjectFile(
+      path.join(".trellis", "workflow.md"),
+      templateWorkflowMd(),
+    );
 
     writeProjectFile(
       path.join(".claude", "hooks", "session-start.py"),
@@ -4458,18 +4407,14 @@ describe("regression: current-task path normalization", () => {
       path.join(".claude", "hooks", "session-start.py"),
       JSON.stringify({ cwd: tmpDir, session_id: "session-a" }),
     );
-    expect(rawOutput).toContain("Status: IN_PROGRESS");
-    expect(rawOutput).toContain("Implementation/check context order");
-    expect(rawOutput).toContain("prd.md");
-    expect(rawOutput).toContain("design.md if present");
-    expect(rawOutput).toContain("implement.md if present");
-    expect(rawOutput).not.toContain("if you stay in the main session");
+    expect(rawOutput).toContain("status=in_progress");
+    expect(rawOutput).toContain(".trellis/tasks/issue-106");
     expect(rawOutput).not.toContain("Next required action: dispatch");
     expect(rawOutput).not.toContain("If there is an active task, ask whether");
-    expect(rawOutput).toContain("load details on demand");
+    expect(rawOutput).toContain("## Phase Index");
   });
 
-  it("[trellis-hooks-env] runtime: shared hooks emit no additionalContext when TRELLIS_HOOKS=0", () => {
+  it("[trellis-hooks-env] runtime: the SessionStart hook emits nothing when TRELLIS_HOOKS=0", () => {
     setupTaskRepo();
     writeSessionContext("claude_session-a", ".trellis/tasks/issue-106");
 
@@ -4477,18 +4422,9 @@ describe("regression: current-task path normalization", () => {
       claudeSessionStart,
       "claude session-start",
     );
-    const workflowState = expectTemplateContent(
-      getSharedHookScripts().find((h) => h.name === "inject-workflow-state.py")
-        ?.content,
-      "inject-workflow-state",
-    );
     writeProjectFile(
       path.join(".claude", "hooks", "session-start.py"),
       claudeSession,
-    );
-    writeProjectFile(
-      path.join(".claude", "hooks", "inject-workflow-state.py"),
-      workflowState,
     );
 
     const stdinPayload = JSON.stringify({
@@ -4496,27 +4432,20 @@ describe("regression: current-task path normalization", () => {
       session_id: "session-a",
     });
 
-    // Baseline: gate off, hooks emit content (sanity check)
+    // Baseline: gate off, the hook emits content (sanity check)
     const baselineSession = runPython(
       path.join(".claude", "hooks", "session-start.py"),
       stdinPayload,
     );
     expect(baselineSession).toContain("hookSpecificOutput");
 
-    // With TRELLIS_HOOKS=0: shared hooks short-circuit with empty stdout
+    // With TRELLIS_HOOKS=0: the hook short-circuits with empty stdout
     const gatedSession = runPython(
       path.join(".claude", "hooks", "session-start.py"),
       stdinPayload,
       { TRELLIS_HOOKS: "0" },
     );
     expect(gatedSession.trim()).toBe("");
-
-    const gatedWorkflow = runPython(
-      path.join(".claude", "hooks", "inject-workflow-state.py"),
-      stdinPayload,
-      { TRELLIS_HOOKS: "0" },
-    );
-    expect(gatedWorkflow.trim()).toBe("");
 
     // TRELLIS_DISABLE_HOOKS=1 has the same effect
     const gatedAlt = runPython(
@@ -4715,87 +4644,6 @@ describe("regression: current-task path normalization", () => {
     );
   });
 
-  it("[session-current-task] PreToolUse injects curated context for a Task sub-agent prompt", () => {
-    // End-to-end through the Claude Code PreToolUse envelope: a Task call for
-    // `trellis-implement` gets the curated context prepended, the original
-    // prompt preserved, and an allow decision returned.
-    setupTaskRepo();
-    writeProjectFile(path.join(".git", "HEAD"), "ref: refs/heads/main\n");
-    const injectSubagentContextScript = getSharedHookScripts().find(
-      (hook) => hook.name === "inject-subagent-context.py",
-    )?.content;
-    writeProjectFile(
-      path.join(".claude", "hooks", "inject-subagent-context.py"),
-      expectTemplateContent(
-        injectSubagentContextScript,
-        "inject-subagent-context hook",
-      ),
-    );
-    writeSessionContext("claude_parent-a", ".trellis/tasks/issue-106");
-
-    const unicodePrompt = "检查测试质量。\n第二行 TOKEN_CLAUDE_HOOK_TEST";
-    const hookOutput = runPythonWithLegacyStdinLocale(
-      path.join(".claude", "hooks", "inject-subagent-context.py"),
-      JSON.stringify({
-        hook_event_name: "PreToolUse",
-        tool_name: "Task",
-        tool_input: {
-          prompt: unicodePrompt,
-          subagent_type: "trellis-implement",
-        },
-        session_id: "parent-a",
-        cwd: tmpDir,
-      }),
-    );
-
-    const parsed = JSON.parse(hookOutput) as {
-      hookSpecificOutput?: {
-        hookEventName?: string;
-        permissionDecision?: string;
-        updatedInput?: { prompt?: string };
-      };
-    };
-    const prompt = parsed.hookSpecificOutput?.updatedInput?.prompt ?? "";
-
-    expect(parsed.hookSpecificOutput?.hookEventName).toBe("PreToolUse");
-    expect(parsed.hookSpecificOutput?.permissionDecision).toBe("allow");
-    expect(prompt).toContain(
-      "=== .trellis/tasks/issue-106/prd.md (Requirements) ===",
-    );
-    expect(prompt).toContain(unicodePrompt);
-  });
-
-  it("[session-current-task] PreToolUse leaves a non-Trellis Task sub-agent untouched", () => {
-    setupTaskRepo();
-    writeProjectFile(path.join(".git", "HEAD"), "ref: refs/heads/main\n");
-    writeProjectFile(
-      path.join(".claude", "hooks", "inject-subagent-context.py"),
-      expectTemplateContent(
-        getSharedHookScripts().find(
-          (hook) => hook.name === "inject-subagent-context.py",
-        )?.content,
-        "inject-subagent-context hook",
-      ),
-    );
-    writeSessionContext("claude_parent-a", ".trellis/tasks/issue-106");
-
-    const hookOutput = runPython(
-      path.join(".claude", "hooks", "inject-subagent-context.py"),
-      JSON.stringify({
-        hook_event_name: "PreToolUse",
-        tool_name: "Task",
-        tool_input: {
-          prompt: "Report whether TOKEN_CLAUDE_HOOK_TEST is visible.",
-          subagent_type: "general-purpose",
-        },
-        session_id: "parent-a",
-        cwd: tmpDir,
-      }),
-    );
-
-    expect(hookOutput.trim()).toBe("");
-  });
-
   it("[audit] a non-UTF-8 session file degrades to no active task", () => {
     // The tolerant `read_json` caught FileNotFoundError / JSONDecodeError /
     // OSError. UnicodeDecodeError is none of those, so a session file that is
@@ -4819,379 +4667,6 @@ describe("regression: current-task path normalization", () => {
     expect(proc.stderr ?? "").not.toContain("UnicodeDecodeError");
     expect(proc.status).toBe(0);
     expect(proc.stdout).toContain("No current task set");
-  });
-
-  // ------------------------------------------------------------
-  // inject-workflow-state.py hook (workflow-enforcement-v2)
-  // ------------------------------------------------------------
-
-  const injectWorkflowStateScript = getSharedHookScripts().find(
-    (hook) => hook.name === "inject-workflow-state.py",
-  )?.content;
-
-  function writeWorkflowStateHook(): void {
-    writeProjectFile(
-      path.join(".trellis", "hooks", "inject-workflow-state.py"),
-      expectTemplateContent(injectWorkflowStateScript, "inject-workflow-state"),
-    );
-  }
-
-  function setStatus(status: string): void {
-    const taskJsonPath = path.join(
-      tmpDir,
-      ".trellis",
-      "tasks",
-      "issue-106",
-      "task.json",
-    );
-    const data = JSON.parse(fs.readFileSync(taskJsonPath, "utf-8")) as {
-      status: string;
-    };
-    data.status = status;
-    fs.writeFileSync(taskJsonPath, JSON.stringify(data, null, 2));
-  }
-
-  function writeWorkflowMd(body: string): void {
-    writeProjectFile(path.join(".trellis", "workflow.md"), body);
-  }
-
-  function runInjectWorkflowState(cwdOverride?: string): string {
-    return runInjectWorkflowStateWithInput({
-      cwd: cwdOverride ?? tmpDir,
-      session_id: "workflow-a",
-    });
-  }
-
-  function runInjectWorkflowStateWithInput(inputData: object): string {
-    return runPython(
-      path.join(".trellis", "hooks", "inject-workflow-state.py"),
-      JSON.stringify(inputData),
-    );
-  }
-
-  it("[workflow-state] missing/empty workflow.md degrades to generic line (post-R5: no fallback dict)", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    // overwrite workflow.md with empty content (no tag blocks). After
-    // v0.5.0-rc.0 the fallback dict was removed — the hook now degrades
-    // to the generic "Refer to workflow.md" line so users see (and fix) the
-    // broken state instead of being silently masked by hardcoded text.
-    writeWorkflowMd("# Empty\n");
-
-    const output = runInjectWorkflowState();
-    const parsed = JSON.parse(output) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "Task: issue-106 (in_progress)",
-    );
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "Refer to workflow.md",
-    );
-    // Hardcoded fallback wording must NOT appear post-R5
-    expect(parsed.hookSpecificOutput.additionalContext).not.toContain(
-      "trellis-implement → trellis-check",
-    );
-  });
-
-  it("[workflow-state] in_progress tag in workflow.md mentions Phase 3.4 commit (R1 invariant)", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    // Write a workflow.md containing only the in_progress tag with the
-    // canonical Phase 3.4 commit reminder. This guards against future
-    // regressions that omit Phase 3.4 from the per-turn breadcrumb.
-    writeWorkflowMd(
-      "[workflow-state:in_progress]\n" +
-        "Flow: trellis-implement → trellis-check → trellis-update-spec → commit (Phase 3.4) → /trellis:finish-work\n" +
-        "[/workflow-state:in_progress]\n",
-    );
-
-    const parsed = JSON.parse(runInjectWorkflowState()) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "commit (Phase 3.4)",
-    );
-  });
-
-  it("[workflow-state] workflow.md tag overrides hardcoded fallback", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    writeWorkflowMd(
-      "[workflow-state:in_progress]\nCUSTOM BODY from workflow.md\n[/workflow-state:in_progress]\n",
-    );
-
-    const parsed = JSON.parse(runInjectWorkflowState()) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "CUSTOM BODY from workflow.md",
-    );
-    expect(parsed.hookSpecificOutput.additionalContext).not.toContain(
-      "trellis-implement → trellis-check",
-    );
-  });
-
-  it("[workflow-state-r5] inject-workflow-state.py contains no _FALLBACK_BREADCRUMBS dict (post-rc.0 collapse)", () => {
-    // R5: the fallback breadcrumb dict was removed in v0.5.0-rc.0 to
-    // collapse three sources (workflow.md / py / js) to one. This test
-    // guards against accidental re-introduction.
-    const py = injectWorkflowStateScript ?? "";
-    expect(py).not.toMatch(/_FALLBACK_BREADCRUMBS\s*=\s*\{/);
-  });
-
-  it("[workflow-state] custom status with hyphen matches via regex", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    setStatus("in-review");
-    writeWorkflowMd(
-      "[workflow-state:in-review]\nTeam review pending\n[/workflow-state:in-review]\n",
-    );
-
-    const parsed = JSON.parse(runInjectWorkflowState()) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "Task: issue-106 (in-review)",
-    );
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "Team review pending",
-    );
-  });
-
-  it("[workflow-state] unknown status with no tag emits generic fallback, not silent", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    setStatus("weirdstate");
-    writeWorkflowMd("# no matching tags\n");
-
-    const output = runInjectWorkflowState();
-    expect(output.trim()).not.toBe("");
-    const parsed = JSON.parse(output) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "Task: issue-106 (weirdstate)",
-    );
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "Refer to workflow.md",
-    );
-  });
-
-  it("[workflow-state] CWD drift: hook finds .trellis/ when invoked from subdirectory", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    // Create a subdirectory and invoke hook with that CWD
-    const subDir = path.join(tmpDir, "packages", "cli");
-    fs.mkdirSync(subDir, { recursive: true });
-
-    const parsed = JSON.parse(runInjectWorkflowState(subDir)) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "Task: issue-106",
-    );
-  });
-
-  it("[workflow-state] no_task breadcrumb emitted when no session active task exists", () => {
-    writeTrellisScripts();
-    writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
-    // Post-R5: breadcrumb body is read exclusively from workflow.md tag
-    // blocks. Provide a minimal no_task tag so the test can assert the
-    // routing to trellis-brainstorm content surfaces.
-    writeProjectFile(
-      path.join(".trellis", "workflow.md"),
-      "[workflow-state:no_task]\n" +
-        "No active task. Load `trellis-brainstorm` skill to start.\n" +
-        "[/workflow-state:no_task]\n",
-    );
-    writeLegacyCurrentTask(".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    // Legacy repo-global state must not suppress the session no_task breadcrumb.
-    const output = runInjectWorkflowState();
-    expect(output.trim()).not.toBe("");
-    const parsed = JSON.parse(output) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "Status: no_task",
-    );
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "trellis-brainstorm",
-    );
-  });
-
-  it("reports task_error when task.json is malformed", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    writeWorkflowMd(
-      "[workflow-state:no_task]\n" +
-        "No active task.\n" +
-        "[/workflow-state:no_task]\n" +
-        "[workflow-state:task_error]\n" +
-        "Repair the active task record before continuing.\n" +
-        "[/workflow-state:task_error]\n",
-    );
-    writeProjectFile(
-      path.join(".trellis", "tasks", "issue-106", "task.json"),
-      "{not-json\n",
-    );
-
-    const output = runInjectWorkflowState();
-    const parsed = JSON.parse(output) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    const context = parsed.hookSpecificOutput.additionalContext;
-    expect(context).toContain("Task: issue-106 (task_error)");
-    expect(context).toContain("Repair the active task record before continuing.");
-    expect(context).not.toContain("Status: no_task");
-  });
-
-  it("reports task_error when task.json has no usable status", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    writeWorkflowMd(
-      "[workflow-state:no_task]\nNo active task.\n[/workflow-state:no_task]\n",
-    );
-    writeProjectFile(
-      path.join(".trellis", "tasks", "issue-106", "task.json"),
-      JSON.stringify({ title: "Missing status" }),
-    );
-
-    const output = runInjectWorkflowState();
-    const parsed = JSON.parse(output) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    const context = parsed.hookSpecificOutput.additionalContext;
-    expect(context).toContain("Task: issue-106 (task_error)");
-    expect(context).toContain("Refer to workflow.md for current step.");
-    expect(context).not.toContain("Status: no_task");
-  });
-
-  it("reports task_error when task.json is not an object", () => {
-    setupTaskRepo();
-    writeSessionContext("claude_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    writeWorkflowMd(
-      "[workflow-state:task_error]\nRepair the active task record before continuing.\n[/workflow-state:task_error]\n",
-    );
-    writeProjectFile(
-      path.join(".trellis", "tasks", "issue-106", "task.json"),
-      "[]",
-    );
-
-    const output = runInjectWorkflowState();
-    const parsed = JSON.parse(output) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    const context = parsed.hookSpecificOutput.additionalContext;
-    expect(context).toContain("Task: issue-106 (task_error)");
-    expect(context).toContain("Repair the active task record before continuing.");
-    expect(context).not.toContain("Status: no_task");
-  });
-
-  it("[workflow-state] silent exit 0 when not a Trellis project (no .trellis/ dir)", () => {
-    // No .trellis/ at all — hook should silently exit
-    writeWorkflowStateHook();
-    fs.rmSync(path.join(tmpDir, ".trellis"), { recursive: true, force: true });
-    fs.mkdirSync(path.join(tmpDir, ".trellis", "hooks"), { recursive: true });
-    fs.copyFileSync(
-      path.join(
-        __dirname,
-        "..",
-        "src",
-        "templates",
-        "shared-hooks",
-        "inject-workflow-state.py",
-      ),
-      path.join(tmpDir, ".trellis", "hooks", "inject-workflow-state.py"),
-    );
-    // Now .trellis/ exists only as a parent for the hook script — need to move
-    // the hook out of .trellis/ so root-finding fails. Use a fully separate dir.
-    const nonTrellisDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), "non-trellis-"),
-    );
-    try {
-      const hookPath = path.join(nonTrellisDir, "hook.py");
-      fs.copyFileSync(
-        path.join(
-          __dirname,
-          "..",
-          "src",
-          "templates",
-          "shared-hooks",
-          "inject-workflow-state.py",
-        ),
-        hookPath,
-      );
-      const result = execSync(`${pythonCmd} ${JSON.stringify(hookPath)}`, {
-        cwd: nonTrellisDir,
-        input: JSON.stringify({ cwd: nonTrellisDir }),
-        encoding: "utf-8",
-      });
-      expect(result.trim()).toBe("");
-    } finally {
-      fs.rmSync(nonTrellisDir, { recursive: true, force: true });
-    }
-  });
-
-  it("[#356] inject-workflow-state.py exits when host leaves stdin open with no payload", async () => {
-    setupTaskRepo();
-    writeWorkflowStateHook();
-
-    const hookPath = path.join(
-      tmpDir,
-      ".trellis",
-      "hooks",
-      "inject-workflow-state.py",
-    );
-    const child = spawn(pythonCmd, [hookPath], {
-      cwd: tmpDir,
-      env: sessionEnv({ KIRO_PROJECT_DIR: tmpDir }),
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf-8");
-    child.stderr.setEncoding("utf-8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-
-    const result = await new Promise<{
-      code: number | null;
-      signal: NodeJS.Signals | null;
-      timedOut: boolean;
-    }>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        child.kill("SIGKILL");
-        resolve({ code: null, signal: "SIGKILL", timedOut: true });
-      }, 1500);
-      child.once("error", (error) => {
-        clearTimeout(timer);
-        reject(error);
-      });
-      child.once("exit", (code, signal) => {
-        clearTimeout(timer);
-        resolve({ code, signal, timedOut: false });
-      });
-    });
-
-    expect(result.timedOut, stderr).toBe(false);
-    expect(result.code).toBe(0);
-    expect(stdout).toContain("<workflow-state>");
   });
 
   // ------------------------------------------------------------
@@ -5224,73 +4699,24 @@ describe("regression: current-task path normalization", () => {
   // v0.5.0-beta.12: init-context removal + jsonl seeding on task create
   // ------------------------------------------------------------
 
-  it("[init-context-removal] task.py create does NOT seed jsonl when no sub-agent platform configured", () => {
+  it("[init-context-removal] task.py create never seeds implement.jsonl / check.jsonl", () => {
+    // The sub-agent context injection path is gone: nothing reads these
+    // manifests on create, so create no longer writes empty placeholders.
     setupTaskRepo();
-    // setupTaskRepo does not create any .{platform}/ dir → agent-less mode
+    fs.mkdirSync(path.join(tmpDir, ".claude"), { recursive: true });
     const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
     execSync(
       `${pythonCmd} ${JSON.stringify(taskScriptPath)} create "plain task" --description "regression fixture" --slug plain-task --assignee test-dev`,
       { cwd: tmpDir, encoding: "utf-8" },
     );
     const tasksDir = path.join(tmpDir, ".trellis", "tasks");
-    const newDirs = fs
+    const taskDir = fs
       .readdirSync(tasksDir)
-      .filter((d) => d.includes("plain-task"));
-    expect(newDirs.length).toBeGreaterThan(0);
-    const taskDir = path.join(tasksDir, newDirs[0]);
-    expect(fs.existsSync(path.join(taskDir, "implement.jsonl"))).toBe(false);
-    expect(fs.existsSync(path.join(taskDir, "check.jsonl"))).toBe(false);
-  });
-
-  it("[validation-preflight] task.py create writes EMPTY jsonl when a sub-agent platform dir exists", () => {
-    setupTaskRepo();
-    // Simulate a Claude Code install
-    fs.mkdirSync(path.join(tmpDir, ".claude"), { recursive: true });
-    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
-    const output = execSync(
-      `${pythonCmd} ${JSON.stringify(taskScriptPath)} create "seeded task" --description "regression fixture" --slug seeded-task --assignee test-dev`,
-      { cwd: tmpDir, encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"] },
-    );
-    expect(output).toBeDefined();
-    const tasksDir = path.join(tmpDir, ".trellis", "tasks");
-    const newDirs = fs
-      .readdirSync(tasksDir)
-      .filter((d) => d.includes("seeded-task"));
-    expect(newDirs.length).toBeGreaterThan(0);
-    const taskDir = path.join(tasksDir, newDirs[0]);
-
-    for (const jsonlName of ["implement.jsonl", "check.jsonl"]) {
-      const jsonlPath = path.join(taskDir, jsonlName);
-      expect(fs.existsSync(jsonlPath), `${jsonlName} should exist`).toBe(true);
-      // Empty on create — a placeholder row would pass validate locally and
-      // then fail PR preflight as unresolved scaffolding.
-      expect(fs.readFileSync(jsonlPath, "utf-8"), jsonlName).toBe("");
-    }
-  });
-
-  it("[validation-preflight] task.py create prints jsonl curation instructions instead of writing them into the files", () => {
-    setupTaskRepo();
-    fs.mkdirSync(path.join(tmpDir, ".claude"), { recursive: true });
-    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
-    const result = spawnSync(
-      pythonCmd,
-      [
-        taskScriptPath,
-        "create",
-        "curation hint task",
-        "--description",
-        "regression fixture",
-        "--slug",
-        "curation-hint-task",
-        "--assignee",
-        "test-dev",
-      ],
-      { cwd: tmpDir, encoding: "utf-8", env: sessionEnv() },
-    );
-    expect(result.status).toBe(0);
-    expect(result.stderr).toContain("Curate implement.jsonl / check.jsonl");
-    expect(result.stderr).toContain('{"file": "<path>", "reason": "<why>"}');
-    expect(result.stderr).toContain("get_context.py --mode packages");
+      .find((d) => d.includes("plain-task"));
+    expect(taskDir).toBeDefined();
+    const createdDir = path.join(tasksDir, taskDir as string);
+    expect(fs.existsSync(path.join(createdDir, "implement.jsonl"))).toBe(false);
+    expect(fs.existsSync(path.join(createdDir, "check.jsonl"))).toBe(false);
   });
 
   it("[init-context-removal] task.py init-context is deprecated with clear pointer to planning artifacts", () => {
@@ -5313,72 +4739,6 @@ describe("regression: current-task path normalization", () => {
     expect(stderr).toContain("v0.5.0-beta.12");
     expect(stderr).toContain("planning artifact guidance");
     expect(stderr).toContain("add-context");
-  });
-
-  it("[init-context-removal] inject-subagent-context.py skips seed rows (no `file` field)", () => {
-    // Hook's read_jsonl_entries should return empty list when jsonl contains
-    // only a seed row — not crash, not treat `_example` as a path.
-    const hookContent = getSharedHookScripts().find(
-      (h) => h.name === "inject-subagent-context.py",
-    )?.content;
-    expect(hookContent).toBeDefined();
-    const hookPath = path.join(tmpDir, "hook.py");
-    fs.writeFileSync(hookPath, hookContent as string, "utf-8");
-
-    // Minimal fake jsonl with only seed
-    const jsonlDir = path.join(tmpDir, "repo");
-    fs.mkdirSync(jsonlDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(jsonlDir, "seed.jsonl"),
-      JSON.stringify({ _example: "seed row" }) + "\n",
-      "utf-8",
-    );
-
-    // Run a tiny Python snippet that imports the hook module and calls
-    // read_jsonl_entries. Capturing the stderr warning proves the code path.
-    const probeScript = `
-import sys, importlib.util
-spec = importlib.util.spec_from_file_location("h", ${JSON.stringify(hookPath)})
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-entries = mod.read_jsonl_entries(${JSON.stringify(jsonlDir)}, "seed.jsonl")
-print(len(entries))
-`;
-    const probePath = path.join(tmpDir, "probe.py");
-    fs.writeFileSync(probePath, probeScript, "utf-8");
-    const result = execSync(`${pythonCmd} ${JSON.stringify(probePath)}`, {
-      cwd: tmpDir,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    expect(result.trim()).toBe("0");
-  });
-
-  it("[#573] task.py validate fails for a freshly created task until manifests are curated", () => {
-    setupTaskRepo();
-    fs.mkdirSync(path.join(tmpDir, ".claude"), { recursive: true });
-    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
-    execSync(
-      `${pythonCmd} ${JSON.stringify(taskScriptPath)} create "seed-only" --description "regression fixture" --slug seed-only-task --assignee test-dev`,
-      { cwd: tmpDir, encoding: "utf-8" },
-    );
-    const taskDir = fs
-      .readdirSync(path.join(tmpDir, ".trellis", "tasks"))
-      .find((d) => d.includes("seed-only-task"));
-    expect(taskDir).toBeDefined();
-    const relTaskDir = path.posix.join(".trellis", "tasks", taskDir as string);
-
-    const result = spawnSync(
-      pythonCmd,
-      [taskScriptPath, "validate", relTaskDir],
-      { cwd: tmpDir, encoding: "utf-8" },
-    );
-    // Seed-only manifests used to pass with a green "✓ (0 entries)", so
-    // sub-agents silently ran with zero spec context (#573).
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain("0 curated entries");
-    expect(result.stdout).toContain("add-context");
-    expect(result.stdout).toContain("--allow-empty-context");
   });
 
   describe("[validation-preflight] task.py validate vs PR preflight contract", () => {
@@ -5440,19 +4800,6 @@ print(len(entries))
       expect(result.status).toBe(1);
       expect(result.stdout).toContain("implement.jsonl:1: Placeholder `_example` row");
       expect(result.stdout).toContain("Validation failed (1 errors)");
-    });
-
-    it("[#573] fails for empty manifests instead of passing them silently", () => {
-      const result = validateWith("", "");
-      expect(result.status).toBe(1);
-      expect(result.stdout).toContain(
-        "implement.jsonl: ✗ (0 curated entries — sub-agents would get zero spec context)",
-      );
-      expect(result.stdout).toContain(
-        "check.jsonl: ✗ (0 curated entries — sub-agents would get zero spec context)",
-      );
-      expect(result.stdout).toContain("add-context <task> implement");
-      expect(result.stdout).toContain("--allow-empty-context");
     });
 
     it("passes for curated entries pointing at real files", () => {
@@ -5550,106 +4897,6 @@ print(len(entries))
     });
   });
 
-  describe("[#573] task.py start seed-only context gate", () => {
-    const curatedRow =
-      '{"file":".trellis/spec/guides/index.md","reason":"guideline"}\n';
-
-    function writeManifests(implement: string | null, check: string | null): void {
-      const taskDir = path.join(tmpDir, ".trellis", "tasks", "issue-106");
-      if (implement !== null) {
-        fs.writeFileSync(path.join(taskDir, "implement.jsonl"), implement, "utf-8");
-      }
-      if (check !== null) {
-        fs.writeFileSync(path.join(taskDir, "check.jsonl"), check, "utf-8");
-      }
-    }
-
-    function runStart(...extra: string[]): ReturnType<typeof spawnSync> {
-      const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
-      return spawnSync(
-        pythonCmd,
-        [taskScriptPath, "start", ".trellis/tasks/issue-106", ...extra],
-        {
-          cwd: tmpDir,
-          encoding: "utf-8",
-          // Session identity so a successful start prints "Current task set
-          // to" instead of the degraded-mode notice.
-          env: sessionEnv({ TRELLIS_CONTEXT_ID: "test-ctx-573" }),
-        },
-      );
-    }
-
-    it("blocks start when seeded manifests have zero curated entries", () => {
-      setupTaskRepo();
-      writeManifests("", "");
-      const r = runStart();
-      expect(r.status).toBe(1);
-      expect(r.stdout).toContain("no curated entries");
-      expect(r.stdout).toContain("add-context");
-      expect(r.stdout).toContain("--allow-empty-context");
-      expect(r.stdout).not.toContain("Current task set to");
-    });
-
-    it("names only the manifest that is actually empty", () => {
-      setupTaskRepo();
-      writeManifests(curatedRow, "");
-      const r = runStart();
-      expect(r.status).toBe(1);
-      expect(r.stdout).toContain("check.jsonl has no curated entries");
-      expect(r.stdout).not.toContain("implement.jsonl and check.jsonl");
-    });
-
-    it("--allow-empty-context bypasses the gate", () => {
-      setupTaskRepo();
-      writeManifests("", "");
-      const r = runStart("--allow-empty-context");
-      expect(r.status).toBe(0);
-      expect(r.stdout).toContain("Current task set to");
-    });
-
-    it("does not gate when manifests are absent (agent-less platform)", () => {
-      // `create` seeds the manifests only on sub-agent-capable platforms;
-      // absence means no sub-agent will ever read them.
-      setupTaskRepo();
-      const r = runStart();
-      expect(r.status).toBe(0);
-      expect(r.stdout).toContain("Current task set to");
-    });
-
-    it("starts normally once both manifests are curated", () => {
-      setupTaskRepo();
-      writeManifests(curatedRow, curatedRow);
-      const r = runStart();
-      expect(r.status).toBe(0);
-      expect(r.stdout).toContain("Current task set to");
-    });
-  });
-
-  it("[init-context-removal] task.py list-context prints 'no curated entries yet' for uncurated jsonl", () => {
-    setupTaskRepo();
-    fs.mkdirSync(path.join(tmpDir, ".claude"), { recursive: true });
-    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
-    execSync(
-      `${pythonCmd} ${JSON.stringify(taskScriptPath)} create "seed-list" --description "regression fixture" --slug seed-list-task --assignee test-dev`,
-      { cwd: tmpDir, encoding: "utf-8" },
-    );
-    const taskDir = fs
-      .readdirSync(path.join(tmpDir, ".trellis", "tasks"))
-      .find((d) => d.includes("seed-list-task"));
-    expect(taskDir).toBeDefined();
-    const relTaskDir = path.posix.join(".trellis", "tasks", taskDir as string);
-
-    const result = execSync(
-      `${pythonCmd} ${JSON.stringify(taskScriptPath)} list-context ${relTaskDir}`,
-      { cwd: tmpDir, encoding: "utf-8" },
-    );
-    // Sentinel message proves the seed-detection branch ran.
-    expect(result).toContain("no curated entries yet");
-  });
-
-  // ------------------------------------------------------------
-  // workflow_phase.get_phase_index() expansion (FP round 3)
-  //   Now returns Phase Index + Phase 1/2/3 bodies (was Phase Index only).
   // ------------------------------------------------------------
 
   function templateWorkflowMd(): string {
@@ -5666,162 +4913,32 @@ print(len(entries))
     return readFileSync(templatePath, "utf-8");
   }
 
-  it("[workflow-state-r1] template workflow.md [workflow-state:in_progress] mentions commit (Phase 3.4)", () => {
+  it("[workflow-state-r1] template workflow.md keeps the commit gate at step 3.4", () => {
+    // The per-turn [workflow-state:*] breadcrumb is gone, but the Phase 3.4
+    // commit gate it used to surface must still be in the workflow text the
+    // main session reads.
     const wf = templateWorkflowMd();
-    const match = wf.match(
-      /\[workflow-state:in_progress\]([\s\S]*?)\[\/workflow-state:in_progress\]/,
-    );
-    expect(match).toBeTruthy();
-    const body = match?.[1] ?? "";
-    expect(body).toMatch(/commit \(Phase 3\.4\)/i);
+    expect(wf).toMatch(/#### 3\.4 Commit when the user asks/);
+    expect(wf).toContain("Only commit on an explicit request.");
   });
 
-  it("[issue-237] all implement/check agent templates contain recursion guards", () => {
+  it("[issue-237] the trellis-implement template carries the recursion guard", () => {
     const templateRoot = path.join(
       path.dirname(fileURLToPath(import.meta.url)),
       "..",
       "src",
       "templates",
     );
-    const agentFiles = [
-      "claude/agents/trellis-implement.md",
-      "claude/agents/trellis-check.md",
-    ];
-
-    for (const relativePath of agentFiles) {
-      const content = fs.readFileSync(
-        path.join(templateRoot, relativePath),
-        "utf-8",
-      );
-      expect(content, `${relativePath} should mention recursion guard`).toMatch(
-        /Recursion guard|Recursion Guard/,
-      );
-      expect(
-        content,
-        `${relativePath} should scope dispatch to main session`,
-      ).toContain("main session");
-      expect(
-        content,
-        `${relativePath} should mention workflow-state safety`,
-      ).toMatch(/workflow-state breadcrumbs|workflow.md/);
-
-      if (relativePath.includes("implement")) {
-        expect(
-          content,
-          `${relativePath} should forbid nested implement`,
-        ).toContain("spawn another `trellis-implement`");
-        expect(content, `${relativePath} should forbid nested check`).toContain(
-          "`trellis-check`",
-        );
-      } else {
-        expect(content, `${relativePath} should forbid nested check`).toContain(
-          "spawn another `trellis-check`",
-        );
-        expect(
-          content,
-          `${relativePath} should forbid nested implement`,
-        ).toContain("`trellis-implement`");
-      }
-    }
-  });
-
-  it("[workflow-state-r2] template workflow.md [workflow-state:planning] mentions artifact gates + required jsonl curation", () => {
-    const wf = templateWorkflowMd();
-    const match = wf.match(
-      /\[workflow-state:planning\]([\s\S]*?)\[\/workflow-state:planning\]/,
+    // trellis-check is a main-session skill now, not a sub-agent, so only the
+    // implement agent needs the guard.
+    const content = fs.readFileSync(
+      path.join(templateRoot, "claude/agents/trellis-implement.md"),
+      "utf-8",
     );
-    expect(match).toBeTruthy();
-    const body = match?.[1] ?? "";
-    expect(body).toMatch(/Lightweight: `prd\.md` can be enough/);
-    expect(body).toMatch(
-      /Complex: finish `prd\.md`, `design\.md`, and `implement\.md`/,
-    );
-    expect(body).toContain(
-      "curate `implement.jsonl` and `check.jsonl` as spec/research manifests before start",
-    );
-  });
-
-  it("[#292] workflow and brainstorm templates treat seed-only jsonl as not planning-ready", () => {
-    const wf = templateWorkflowMd();
-    expect(wf).not.toContain("seed-only manifests are tolerated by consumers");
-    expect(wf).not.toContain(
-      "curated when extra spec or research context is needed",
-    );
-    expect(wf).toContain(
-      'Ready gate: both `implement.jsonl` and `check.jsonl` must contain at least one real `{"file": "...", "reason": "..."}` entry before `task.py start`.',
-    );
-    expect(wf).toContain(
-      "Runtime consumers tolerate missing or seed-only manifests for compatibility, but that tolerance is not a planning-ready state.",
-    );
-    expect(wf).toContain(
-      "`implement.jsonl` and `check.jsonl` each contain at least one real curated entry (seed row does not count)",
-    );
-
-    const templateRoot = path.join(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "..",
-      "src",
-      "templates",
-    );
-    const brainstormFiles = [
-      "common/skills/brainstorm.md",
-    ];
-
-    for (const relativePath of brainstormFiles) {
-      const content = fs.readFileSync(
-        path.join(templateRoot, relativePath),
-        "utf-8",
-      );
-      expect(content, relativePath).toContain(
-        "Sub-agent-dispatch tasks have real curated entries in both `implement.jsonl` and `check.jsonl`; seed-only manifests are not ready.",
-      );
-    }
-  });
-
-  it("[#320] brainstorm templates require lossless PRD convergence before start", () => {
-    const templateRoot = path.join(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "..",
-      "src",
-      "templates",
-    );
-    const brainstormFiles = [
-      "common/skills/brainstorm.md",
-    ];
-
-    for (const relativePath of brainstormFiles) {
-      const content = fs.readFileSync(
-        path.join(templateRoot, relativePath),
-        "utf-8",
-      );
-      expect(content, relativePath).toContain(
-        "Run the requirement convergence gate, then the PRD convergence pass.",
-      );
-      expect(content, relativePath).toContain("## PRD Convergence Pass");
-      expect(content, relativePath).toContain(
-        "Fold temporary brainstorm sections such as `What I already know`, `Assumptions`, and resolved `Open Questions`",
-      );
-      expect(content, relativePath).toContain(
-        "Preserve every file:line anchor, decision, constraint, requirement ID, and acceptance-criteria mapping.",
-      );
-      expect(content, relativePath).toContain(
-        "no unresolved temporary brainstorm sections, no duplicate facts across sections",
-      );
-    }
-  });
-
-  it("[workflow-state-r3-no_task] template workflow.md [workflow-state:no_task] block is present and well-formed", () => {
-    const wf = templateWorkflowMd();
-    expect(wf).toMatch(
-      /\[workflow-state:no_task\]\s*\n[\s\S]+?\n\s*\[\/workflow-state:no_task\]/,
-    );
-  });
-
-  it("[workflow-state-r3-completed] template workflow.md [workflow-state:completed] block is present and well-formed", () => {
-    const wf = templateWorkflowMd();
-    expect(wf).toMatch(
-      /\[workflow-state:completed\]\s*\n[\s\S]+?\n\s*\[\/workflow-state:completed\]/,
-    );
+    expect(content).toMatch(/Recursion Guard/);
+    expect(content).toContain("main session");
+    expect(content).toContain("spawn another `trellis-implement`");
+    expect(content).toContain("`trellis-check`");
   });
 
   it("[strip-breadcrumb] _strip_breadcrumb_tag_blocks only strips matched STATUS pairs (backreference parity with parser)", () => {
@@ -5874,7 +4991,7 @@ print(len(entries))
     }
   });
 
-  it("[workflow-v2] get_context.py --mode phase returns compact Phase Index only", () => {
+  it("[workflow-v2] get_context.py --mode phase returns the compact Phase Index only", () => {
     writeTrellisScripts();
     writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
     writeProjectFile(
@@ -5894,38 +5011,15 @@ print(len(entries))
     );
 
     expect(output).toContain("## Phase Index");
-    expect(output).toContain("### Request Triage");
-    expect(output).toContain("### Planning Artifacts");
-    expect(output).toContain("### Loading Step Detail");
+    expect(output).toContain("### Active Task Routing");
+    expect(output).toContain("trellis-relay");
+    // Step bodies and phase sections load on demand, not in --mode phase.
     expect(output).not.toMatch(/^## Phase 1: Plan/m);
-    expect(output).not.toContain("#### 1.1 Requirement exploration");
+    expect(output).not.toContain("#### 1.1");
     expect(output).not.toContain("#### 2.1 Implement");
   });
 
-  it("[workflow-v2] --mode phase --platform claude keeps the sub-agent routing block", () => {
-    writeTrellisScripts();
-    writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
-    writeProjectFile(
-      path.join(".trellis", "workflow.md"),
-      templateWorkflowMd(),
-    );
-
-    const contextScript = path.join(
-      tmpDir,
-      ".trellis",
-      "scripts",
-      "get_context.py",
-    );
-    const output = execSync(
-      `${pythonCmd} ${JSON.stringify(contextScript)} --mode phase --platform claude`,
-      { cwd: tmpDir, encoding: "utf-8" },
-    );
-
-    expect(output).toContain("trellis-implement");
-    expect(output).toContain("implement.jsonl");
-  });
-
-  it("[workflow-v2] step 2.1 for claude loads the hook-injection detail", () => {
+  it("[workflow-v2] step 2.1 for claude loads the implementer dispatch detail", () => {
     writeTrellisScripts();
     writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
     writeProjectFile(
@@ -5943,18 +5037,23 @@ print(len(entries))
       { cwd: tmpDir, encoding: "utf-8" },
     );
 
-    expect(output).toContain("The platform hook/plugin auto-handles");
+    expect(output).toContain("#### 2.1 Implement");
+    expect(output).toContain("trellis-implement");
+    expect(output).toContain("prd.md");
+    expect(output).toContain("design.md");
+    expect(output).toContain("implement.md");
+    // The removed before-dev skill and pull-based prelude must not appear.
+    expect(output).not.toContain("Load the `trellis-before-dev` skill");
     expect(output).not.toContain(
       "The pull-based sub-agent definition auto-handles",
     );
-    expect(output).not.toContain("Load the `trellis-before-dev` skill");
   });
 
   // ------------------------------------------------------------
-  // session-start.py <trellis-workflow> + <guidelines> compact context
+  // session-start.py <session-context> + <trellis-workflow> payload
   // ------------------------------------------------------------
 
-  it("[workflow-v2] session-start.py <trellis-workflow> block contains compact Phase Index", () => {
+  it("[workflow-v2] session-start.py <trellis-workflow> block contains the compact Phase Index", () => {
     writeTrellisScripts();
     writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
     writeProjectFile(
@@ -5980,32 +5079,28 @@ print(len(entries))
     const workflowBlock = workflowMatch[1];
 
     expect(workflowBlock).toContain("## Phase Index");
-    expect(workflowBlock).toContain("### Request Triage");
-    expect(workflowBlock).toContain("### Planning Artifacts");
-    expect(workflowBlock).toContain("### Loading Step Detail");
+    expect(workflowBlock).toContain("### Active Task Routing");
     expect(workflowBlock).not.toMatch(/^## Phase 1: Plan/m);
-    expect(workflowBlock).not.toContain("#### 1.1 Requirement exploration");
-    // Breadcrumb tag BLOCKS (matched opening + closing pair) excluded — they're
-    // consumed by inject-workflow-state.py. Inline `[workflow-state:planning]`
-    // mentions in narrative prose are fine; only complete blocks are stripped.
+    expect(workflowBlock).not.toContain("#### 1.1");
+    // The Phase Index shipped in workflow.md carries no breadcrumb tag blocks.
     const tagBlockRe =
       /\[workflow-state:([A-Za-z0-9_-]+)\]\s*\n[\s\S]*?\n\s*\[\/workflow-state:\1\]/;
     expect(tagBlockRe.test(workflowBlock)).toBe(false);
   });
 
-  it("[workflow-v2] session-start.py <guidelines> block lists context order and spec paths", () => {
+  it("[workflow-v2] session-start.py <session-context> lists spec index paths without inlining them", () => {
     writeTrellisScripts();
     writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
     writeProjectFile(
       path.join(".trellis", "workflow.md"),
       templateWorkflowMd(),
     );
-    // Guides are no longer inlined in compact SessionStart.
+    // Guides content is never inlined: only the index path is listed.
     writeProjectFile(
       path.join(".trellis", "spec", "guides", "index.md"),
       "# Thinking Guides\n\nGUIDES_INLINE_MARKER\n",
     );
-    // Package index — must be paths-only (content should NOT appear)
+    // Package index — the path is listed, its content is NOT inlined.
     writeProjectFile(
       path.join(".trellis", "spec", "cli", "backend", "index.md"),
       "# Backend\n\nBACKEND_INDEX_CONTENT_SHOULD_NOT_APPEAR\n",
@@ -6023,109 +5118,18 @@ print(len(entries))
     };
     const ctx = payload.hookSpecificOutput.additionalContext;
 
-    const guidelinesMatch = /<guidelines>([\s\S]*?)<\/guidelines>/.exec(ctx);
-    if (!guidelinesMatch)
-      throw new Error("guidelines block not found in payload");
-    const guidelinesBlock = guidelinesMatch[1];
+    const sessionMatch =
+      /<session-context>([\s\S]*?)<\/session-context>/.exec(ctx);
+    if (!sessionMatch) throw new Error("session-context block not found");
+    const sessionBlock = sessionMatch[1];
 
-    expect(guidelinesBlock).toContain("Task context order");
-    expect(guidelinesBlock).not.toContain("GUIDES_INLINE_MARKER");
-    expect(guidelinesBlock).toContain(".trellis/spec/cli/backend/index.md");
-    expect(guidelinesBlock).not.toContain(
+    expect(sessionBlock).toContain("Spec indexes:");
+    expect(sessionBlock).toContain(".trellis/spec/guides/index.md");
+    expect(sessionBlock).toContain(".trellis/spec/cli/backend/index.md");
+    expect(sessionBlock).not.toContain("GUIDES_INLINE_MARKER");
+    expect(sessionBlock).not.toContain(
       "BACKEND_INDEX_CONTENT_SHOULD_NOT_APPEAR",
     );
-    // Pointer to discovery command
-    expect(guidelinesBlock).toContain("--mode packages");
-  });
-
-  // ------------------------------------------------------------
-  // inject-subagent-context.py update_current_phase() removal
-  //   Hook must NOT write current_phase back to task.json on spawn.
-  // ------------------------------------------------------------
-
-  it("[workflow-v2] inject-subagent-context.py does NOT write current_phase when implement spawns", () => {
-    const sharedInject = getSharedHookScripts().find(
-      (hook) => hook.name === "inject-subagent-context.py",
-    )?.content;
-
-    writeTrellisScripts();
-    writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
-    writeProjectFile(path.join(".trellis", "workflow.md"), "# Minimal\n");
-    // Session active task WITHOUT current_phase field (post-migration state)
-    writeProjectFile(
-      path.join(".trellis", ".runtime", "sessions", "claude_phase-a.json"),
-      JSON.stringify(
-        {
-          current_task: ".trellis/tasks/issue-106",
-          platform: "claude",
-        },
-        null,
-        2,
-      ),
-    );
-    writeProjectFile(
-      path.join(".trellis", "tasks", "issue-106", "task.json"),
-      JSON.stringify(
-        {
-          id: "issue-106",
-          title: "Issue 106",
-          status: "in_progress",
-          package: null,
-        },
-        null,
-        2,
-      ),
-    );
-    writeProjectFile(
-      path.join(".trellis", "tasks", "issue-106", "prd.md"),
-      "# PRD\n",
-    );
-    writeProjectFile(
-      path.join(".trellis", "tasks", "issue-106", "implement.jsonl"),
-      '{"file":"src/example.ts","reason":"spec"}\n',
-    );
-    writeProjectFile(
-      path.join(".claude", "hooks", "inject-subagent-context.py"),
-      expectTemplateContent(sharedInject, "shared inject-subagent-context"),
-    );
-
-    // Simulate Task tool spawn (Claude-style input)
-    const input = JSON.stringify({
-      tool_name: "Task",
-      tool_input: {
-        subagent_type: "trellis-implement",
-        prompt: "do work",
-      },
-      cwd: tmpDir,
-      session_id: "phase-a",
-    });
-    runPython(
-      path.join(".claude", "hooks", "inject-subagent-context.py"),
-      input,
-    );
-
-    // Assert task.json is NOT modified with current_phase
-    const taskJson = JSON.parse(
-      fs.readFileSync(
-        path.join(tmpDir, ".trellis", "tasks", "issue-106", "task.json"),
-        "utf-8",
-      ),
-    ) as Record<string, unknown>;
-    expect(taskJson.current_phase).toBeUndefined();
-    expect(taskJson.next_action).toBeUndefined();
-    // Sanity: other fields intact
-    expect(taskJson.status).toBe("in_progress");
-  });
-
-  it("[workflow-v2] inject-subagent-context.py source does NOT contain update_current_phase function", () => {
-    const sharedInject = getSharedHookScripts().find(
-      (hook) => hook.name === "inject-subagent-context.py",
-    )?.content;
-    expect(sharedInject).toBeTruthy();
-    expect(sharedInject).not.toContain("def update_current_phase");
-    expect(sharedInject).not.toContain("update_current_phase(");
-    // AGENTS_NO_PHASE_UPDATE constant was only used by the removed function
-    expect(sharedInject).not.toContain("AGENTS_NO_PHASE_UPDATE");
   });
 
   it("[issue-395] task.py list --json emits a stable machine-readable schema", () => {
@@ -7169,7 +6173,11 @@ describe("regression: cross-platform-thinking-guide dead code removed (0.3.1)", 
 // Claude Code PreToolUse sub-agent context delivery
 // =============================================================================
 
-describe("regression: Claude Code uses PreToolUse sub-agent context delivery", () => {
+// =============================================================================
+// Claude Code lean-workflow delivery
+// =============================================================================
+
+describe("regression: Claude Code lean-workflow delivery", () => {
   let tmpDir: string;
 
   beforeEach(async () => {
@@ -7182,49 +6190,52 @@ describe("regression: Claude Code uses PreToolUse sub-agent context delivery", (
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("installs the sub-agent context hook and the main-session workflow hook", () => {
+  it("installs only the SessionStart hook and wires it in settings.json", () => {
     const hooks = fs.readdirSync(path.join(tmpDir, ".claude", "hooks"));
-    expect(hooks).toContain("inject-subagent-context.py");
-    expect(hooks).toContain("inject-workflow-state.py");
+    expect(hooks).toContain("session-start.py");
+    // The lean workflow retired the per-turn and sub-agent hooks.
+    expect(hooks).not.toContain("inject-workflow-state.py");
+    expect(hooks).not.toContain("inject-subagent-context.py");
 
     const settings = JSON.parse(
       fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf-8"),
     ) as {
       hooks: {
-        UserPromptSubmit?: unknown[];
-        PreToolUse?: {
-          matcher?: string;
-          hooks?: { command?: string }[];
-        }[];
+        SessionStart?: unknown[];
+        UserPromptSubmit?: unknown;
+        PreToolUse?: unknown;
       };
     };
 
-    expect(settings.hooks.UserPromptSubmit).toBeDefined();
-    const matchers = (settings.hooks.PreToolUse ?? []).map(
-      (entry) => entry.matcher,
-    );
-    expect(matchers).toContain("Task");
-    expect(matchers).toContain("Agent");
-    for (const entry of settings.hooks.PreToolUse ?? []) {
-      expect(entry.hooks?.[0]?.command).toContain(
-        ".claude/hooks/inject-subagent-context.py",
-      );
-    }
+    expect(settings.hooks.SessionStart).toBeDefined();
+    expect(settings.hooks.UserPromptSubmit).toBeUndefined();
+    expect(settings.hooks.PreToolUse).toBeUndefined();
   });
 
-  it("implement/check role profiles carry the recursion guard and no pull-based prelude", () => {
-    for (const role of ["implement", "check"] as const) {
-      const content = fs.readFileSync(
-        path.join(tmpDir, ".claude", "agents", `trellis-${role}.md`),
-        "utf-8",
-      );
-      expect(content).toContain("Recursion Guard");
-      expect(content).not.toContain("Required: Load Trellis Context First");
-    }
+  it("installs only the trellis-implement and trellis-research agents", () => {
+    const agents = fs
+      .readdirSync(path.join(tmpDir, ".claude", "agents"))
+      .sort();
+    expect(agents).toEqual(["trellis-implement.md", "trellis-research.md"]);
+
+    // trellis-implement carries the recursion guard, because it is a sub-agent.
+    const implement = fs.readFileSync(
+      path.join(tmpDir, ".claude", "agents", "trellis-implement.md"),
+      "utf-8",
+    );
+    expect(implement).toContain("Recursion Guard");
+    expect(implement).toContain("main session");
+  });
+
+  it("ships trellis-check as a skill, not a sub-agent", () => {
+    expect(
+      fs.existsSync(path.join(tmpDir, ".claude", "skills", "trellis-check", "SKILL.md")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".claude", "agents", "trellis-check.md")),
+    ).toBe(false);
   });
 });
-
-// =============================================================================
 // Research agent must persist findings (0.5)
 // =============================================================================
 
@@ -7294,23 +6305,17 @@ describe("regression: templates/markdown/spec contains only .md.txt files (0.5.0
 });
 
 describe("regression: hook templates honor the TRELLIS_HOOKS gate", () => {
-  it("[trellis-hooks-env] all hook templates honor TRELLIS_HOOKS=0 / TRELLIS_DISABLE_HOOKS=1", () => {
-    // All shipped hook scripts must early-return when the operator sets
+  it("[trellis-hooks-env] every shared hook template honors TRELLIS_HOOKS=0 / TRELLIS_DISABLE_HOOKS=1", () => {
+    // Every shipped hook script must early-return when the operator sets
     // TRELLIS_HOOKS=0 (or TRELLIS_DISABLE_HOOKS=1), so subprocess wrappers
     // and casual-chat scenarios can disable Trellis injection without
     // editing config or restarting under different settings.
-    const sharedHookTargets = [
-      "session-start.py",
-      "inject-workflow-state.py",
-      "inject-subagent-context.py",
-    ];
-    for (const name of sharedHookTargets) {
-      const script = getSharedHookScripts().find(
-        (h) => h.name === name,
-      )?.content;
-      expect(script, `shared-hooks/${name} should exist`).toBeTruthy();
-      expect(script).toContain('os.environ.get("TRELLIS_HOOKS") == "0"');
-      expect(script).toContain(
+    const sharedHooks = getSharedHookScripts();
+    expect(sharedHooks.length).toBeGreaterThan(0);
+    for (const { name, content } of sharedHooks) {
+      expect(content, `shared-hooks/${name} should exist`).toBeTruthy();
+      expect(content).toContain('os.environ.get("TRELLIS_HOOKS") == "0"');
+      expect(content).toContain(
         'os.environ.get("TRELLIS_DISABLE_HOOKS") == "1"',
       );
     }
@@ -7376,94 +6381,49 @@ describe("regression: session-start.py f-string Python <=3.11 compat (0.5.2)", (
   }
 });
 
-describe("regression: sub-agent context injection fallback (0.5.3)", () => {
-  // 0.5.3 hotfix: hook-inject platforms used to rely entirely on PreToolUse
-  // hook injection for sub-agent task context. When the hook silently failed
-  // (Windows + Claude Code issue #53254 / #25981 / #36156, --continue resume,
-  // fork distributions, hooks disabled) sub-agents received the dispatch
-  // prompt without prd / spec / jsonl context, with no recovery path.
-  //
-  // The fix: hook output now begins with a `<!-- trellis-hook-injected -->`
-  // marker, and the trellis-implement / trellis-check definitions carry a
-  // Trellis Context Loading Protocol section telling the sub-agent to load
-  // context itself when the marker is absent.
-  const HOOK_INJECTED_MARKER = "<!-- trellis-hook-injected -->";
-
-  it("inject-subagent-context.py emits the marker for implement / check / finish", () => {
-    const hook = getSharedHookScripts().find(
-      (h) => h.name === "inject-subagent-context.py",
-    );
-    expect(hook).toBeDefined();
-    const src = hook?.content ?? "";
-    // Marker must appear in build_implement_prompt / build_check_prompt /
-    // build_finish_prompt (research is intentionally NOT marker'd — it has no
-    // task binding).
-    expect(src).toContain(HOOK_INJECTED_MARKER);
-    // Must appear at least three times (one per implement / check / finish).
-    const matches = src.match(/<!--\s*trellis-hook-injected\s*-->/g) ?? [];
-    expect(matches.length).toBeGreaterThanOrEqual(3);
-  });
-
-  const CLAUDE_AGENT_FILES: {
-    rel: string;
-    agent: "implement" | "check";
-  }[] = [
-    {
-      rel: "packages/cli/src/templates/claude/agents/trellis-implement.md",
-      agent: "implement",
-    },
-    {
-      rel: "packages/cli/src/templates/claude/agents/trellis-check.md",
-      agent: "check",
-    },
-  ];
-
+describe("regression: trellis-implement loads its own context (0.5.3 / lean)", () => {
+  // The context-injection hook that used to prepend prd / spec / jsonl context
+  // to the dispatch prompt is gone. The implement agent now reads its own
+  // context, so its template must tell it to: prd.md, then design.md /
+  // implement.md if present, then the relevant spec index. No hook-injected
+  // marker is expected.
   const __dirnameFb = path.dirname(fileURLToPath(import.meta.url));
   const repoRootFb = path.resolve(__dirnameFb, "../../..");
 
-  function expectTaskArtifactContract(content: string): void {
-    expect(content).toContain("prd.md");
-    expect(content).toContain("design.md");
-    expect(content).toContain("implement.md");
-    expect(content).not.toMatch(/prd\.md`?\s+(?:if present|if exists)/i);
-    expect(content).toMatch(/design\.md[^\n.]*(?:if present|if exists)/i);
-    expect(content).toMatch(/implement\.md[^\n.]*(?:if present|if exists)/i);
-  }
-
-  for (const { rel, agent } of CLAUDE_AGENT_FILES) {
-    it(`claude/${agent} markdown agent file carries marker + fallback protocol`, () => {
-      const content = fs.readFileSync(path.join(repoRootFb, rel), "utf-8");
-      // 1. References the marker
-      expect(content).toContain(HOOK_INJECTED_MARKER);
-      // 2. Has the protocol heading
-      expect(content).toContain("Trellis Context Loading Protocol");
-      // 3. Tells AI how to find the active task path
-      expect(content).toContain("Active task:");
-      // 4. Tells AI which task files to Read in fallback path
-      expectTaskArtifactContract(content);
-      const expectedJsonl =
-        agent === "implement" ? "implement.jsonl" : "check.jsonl";
-      expect(content).toContain(expectedJsonl);
-    });
-  }
-
-  it("workflow.md dispatch protocol covers all sub-agents", () => {
-    const workflowPath = path.join(
-      repoRootFb,
-      "packages/cli/src/templates/trellis/workflow.md",
+  it("claude/implement agent template loads context itself and names the task artifacts", () => {
+    const content = fs.readFileSync(
+      path.join(
+        repoRootFb,
+        "packages/cli/src/templates/claude/agents/trellis-implement.md",
+      ),
+      "utf-8",
     );
-    const wf = fs.readFileSync(workflowPath, "utf-8");
-    // The protocol enforces `Active task: <path>` for ALL sub-agents (no
-    // trellis-research carve-out as of 0.5.8 — research sub-agents need the
-    // task path to know which `{task_dir}/research/` to write into).
-    expect(wf).toContain("Sub-agent dispatch protocol");
-    expect(wf).toContain("all sub-agents");
-    expect(wf).not.toContain("EXCEPT trellis-research");
-    expect(wf).toContain("trellis-research");
+    expect(content).toContain("Load your own context");
+    // Tells the AI how to find the active task path
+    expect(content).toContain("Active task:");
+    // prd.md is always read; design.md / implement.md are read if present.
+    expect(content).toContain("prd.md");
+    expect(content).toMatch(/design\.md[^\n.]*if present/i);
+    expect(content).toMatch(/implement\.md[^\n.]*if present/i);
+    // The retired hook marker must not reappear.
+    expect(content).not.toContain("<!-- trellis-hook-injected -->");
+  });
+
+  it("workflow.md tells the main session the implement agent reads its own context", () => {
+    const wf = fs.readFileSync(
+      path.join(
+        repoRootFb,
+        "packages/cli/src/templates/trellis/workflow.md",
+      ),
+      "utf-8",
+    );
+    expect(wf).toContain("trellis-implement");
     expect(wf).toContain("Active task:");
+    expect(wf).toContain("prd.md");
+    expect(wf).toContain("design.md");
+    expect(wf).toContain("implement.md");
   });
 });
-
 describe("regression: configSectionsAdded (issue-codex-dispatch-mode)", () => {
   let tmpDir: string;
 
@@ -8362,7 +7322,7 @@ describe("regression: hooks pin the platform to claude", () => {
   // under `.claude/hooks/`, so `_detect_platform` returns a literal "claude"
   // with no environment probing at all. This guards against re-introducing an
   // env-driven detection map.
-  const HOOKS_WITH_DETECTION = ["inject-workflow-state.py", "session-start.py"];
+  const HOOKS_WITH_DETECTION = ["session-start.py"];
 
   for (const hook of HOOKS_WITH_DETECTION) {
     it(`${hook} resolves the platform as a constant, not from the environment`, () => {

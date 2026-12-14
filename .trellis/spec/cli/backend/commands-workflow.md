@@ -117,19 +117,21 @@ Ownership contract:
 
 Runtime parser contract:
 
-- Every workflow template must keep `## Phase Index`, `## Phase 1: Plan`,
-  `#### X.Y` step headings, platform marker syntax, and all required
-  `[workflow-state:*]` blocks.
-- SessionStart, per-turn workflow-state hooks, `trellis-start`, and
-  `get_context.py --mode phase` read the current `.trellis/workflow.md`; do not
-  duplicate variant-specific behavior in hook scripts or skills.
+- Every workflow template must keep `# Development Workflow`, `## Phase Index`,
+  `## Phase 1: Plan`, and `#### N.M` step headings. Native workflow ships no
+  `[workflow-state:*]` blocks and no platform marker blocks; a marketplace
+  variant may keep them, and the readers strip or filter them without erroring.
+- SessionStart and `get_context.py --mode phase` read the current
+  `.trellis/workflow.md`; do not duplicate variant-specific behavior in hook
+  scripts or skills. The full contract is in `workflow-state-contract.md`.
 
 Native source-of-truth contract:
 
 - `packages/cli/src/templates/trellis/workflow.md` is the source of truth for
-  native workflow.
-- If `marketplace/workflows/native/workflow.md` exists, tests must enforce byte
-  identity with the bundled native template.
+  the native workflow.
+- `marketplace/workflows/native/workflow.md` is a separate copy used by the
+  marketplace listing; keep its headings in sync with the bundled native
+  template when either changes.
 
 ### 4. Validation & Error Matrix
 
@@ -179,19 +181,12 @@ Integration tests:
 - `--create-new` writes a generated `workflow.md.new` file beside `.trellis/workflow.md` and does not touch the active
   workflow or hash.
 - `trellis update` after switching to non-native does not restore native.
-- Marketplace native mirror matches bundled native workflow when the mirror file
-  exists.
-- Real `marketplace/workflows/tdd/workflow.md` planning breadcrumbs include the
-  TDD gates: observable behavior slices, public interface under test, and mock
-  boundaries.
 
 Runtime parsing validation:
 
 ```bash
 python3 ./.trellis/scripts/get_context.py --mode phase
 python3 ./.trellis/scripts/get_context.py --mode phase --step 2.1
-python3 ./.trellis/scripts/get_context.py --mode phase --step 2.2 --platform codex
-python3 ./.trellis/scripts/get_context.py --mode phase --step 2.1 --platform codex-sub-agent
 python3 ./.trellis/scripts/get_context.py --mode phase --step 2.1 --platform claude
 ```
 

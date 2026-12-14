@@ -64,6 +64,13 @@ describe("settingsTemplate SessionStart matchers", () => {
       expect(entry.hooks[0].command).toContain("{{PYTHON_CMD}}");
     }
   });
+
+  it("only SessionStart is configured — no per-turn or sub-agent hooks", () => {
+    expect(Object.keys(settings.hooks)).toEqual(["SessionStart"]);
+    const raw = settingsTemplate;
+    expect(raw).not.toContain("inject-workflow-state.py");
+    expect(raw).not.toContain("inject-subagent-context.py");
+  });
 });
 
 // Commands are now sourced from common/ templates and tested in platforms.test.ts
@@ -79,6 +86,21 @@ describe("getAllAgents", () => {
       expect(agent.name.length).toBeGreaterThan(0);
       expect(agent.content.length).toBeGreaterThan(0);
     }
+  });
+
+  it("ships implement and research, and no separate check agent", () => {
+    const names = getAllAgents().map((a) => a.name);
+    expect(names).toContain("trellis-implement");
+    expect(names).toContain("trellis-research");
+    expect(names).not.toContain("trellis-check");
+  });
+
+  it("trellis-implement loads its own context from the task directory", () => {
+    const impl = getAllAgents().find((a) => a.name === "trellis-implement");
+    expect(impl?.content).toContain("Active task:");
+    expect(impl?.content).toContain("prd.md");
+    expect(impl?.content).toContain("design.md");
+    expect(impl?.content).toContain("implement.md");
   });
 });
 

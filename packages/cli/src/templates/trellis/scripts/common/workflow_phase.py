@@ -64,8 +64,9 @@ def get_phase_index() -> str:
 
     SessionStart and no-step phase context use this small summary as their
     orientation payload. Detailed Phase 1/2/3 instructions are loaded with
-    ``get_step`` on demand. ``[workflow-state:STATUS]`` tag blocks are
-    consumed by the per-turn hook, so they're stripped from this output.
+    ``get_step`` on demand. ``[workflow-state:STATUS]`` tag blocks were removed
+    from current workflow.md; they are still stripped here so an older,
+    user-modified workflow.md does not leak raw markers.
     """
     text = _read_workflow()
     lines = text.splitlines()
@@ -87,8 +88,8 @@ def get_phase_index() -> str:
         end = len(lines)
 
     section = "\n".join(lines[start:end]).rstrip()
-    # Strip [workflow-state:STATUS]...[/workflow-state:STATUS] blocks since
-    # they're injected separately by inject-workflow-state.py per-turn.
+    # Strip [workflow-state:STATUS]...[/workflow-state:STATUS] blocks. Current
+    # workflow.md ships none; the tolerant no-op keeps legacy files clean.
     import re as _re
     tag_re = _re.compile(
         r"\[workflow-state:([A-Za-z0-9_-]+)\]\s*\n.*?\n\s*\[/workflow-state:\1\]\n?",

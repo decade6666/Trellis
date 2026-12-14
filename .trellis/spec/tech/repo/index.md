@@ -45,7 +45,6 @@ load the right guidance.
 
 ```bash
 python3 ./.trellis/scripts/get_context.py --mode packages
-python3 "${CODEX_HOME:-$HOME/.codex}/skills/trellis-spec-maintainer/scripts/scan_spec_drift.py"
 git diff --check -- .trellis/config.yaml .trellis/spec
 ```
 

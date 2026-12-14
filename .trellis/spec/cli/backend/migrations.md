@@ -103,7 +103,7 @@ src/migrations/
 {
   "type": "safe-file-delete",
   "from": ".claude/commands/trellis/before-backend-dev.md",
-  "description": "Replaced by before-dev.md",
+  "description": "Replaced by the single before-dev command",
   "allowed_hashes": ["7e35444de2a5779ef39944f17f566ea21d2ed7f4994246f4cfe6ebf9a11dd3e3"]
 }
 ```
@@ -161,12 +161,12 @@ src/migrations/
 
 ```jsonc
 {
-  "version": "0.5.7",
+  "version": "1.2.3",
   "configSectionsAdded": [
     {
       "file": ".trellis/config.yaml",
-      "sentinel": "codex:",                                 // 用户文件里出现这个 substring（注释或活配）就视为已存在
-      "sectionHeading": "Codex (sub-agent dispatch behavior)" // 模板里 #--- 分隔块内 `# <heading>` 行匹配此值
+      "sentinel": "relay:",                                        // 用户文件里出现这个 substring（注释或活配）就视为已存在
+      "sectionHeading": "Relay (trellis-relay skill)"              // 模板里 #--- 分隔块内 `# <heading>` 行匹配此值
     }
   ]
 }
@@ -202,7 +202,7 @@ src/migrations/
 update:
   skip:
     - .claude/commands/trellis/my-custom.md
-    - .cursor/commands/
+    - .claude/skills/
 ```
 
 - 支持文件路径和目录路径（目录路径以 `/` 结尾，匹配所有子文件）
@@ -222,13 +222,13 @@ update:
 
 #### Why this matters
 
-`.codex/`, `.claude/`, `.opencode/` etc. contain platform-specific user data:
-- `.codex/sessions/*.jsonl` — Codex chat history
-- `.codex/history` — Codex prompt history
+`.claude/` contains user data alongside Trellis-owned files:
 - `.claude/projects/<sanitized-cwd>/*.jsonl` — Claude Code conversation history
-- User-added `.codex/skills/<name>/`, `.claude/agents/<name>/`
+- User-added `.claude/agents/<name>/`, `.claude/skills/<name>/`
+- The retired platform dirs (`RETIRED_PLATFORM_DIRS`, e.g. `.codex/`,
+  `.opencode/`) may still hold user files that Trellis never wrote
 
-If `initializeHashes` walks these dirs and hashes everything, uninstall faithfully deletes user data. Real reported incidents: GitHub Issue #221 (`.codex/sessions/` wiped), PR #271 (pre-existing `AGENTS.md` wiped).
+If `initializeHashes` walks these dirs and hashes everything, uninstall faithfully deletes user data. Real reported incidents: GitHub Issue #221 (a retired platform's session dir wiped), PR #271 (pre-existing `AGENTS.md` wiped).
 
 #### Required contract
 
@@ -270,7 +270,7 @@ Existing users may have poisoned manifests from older trellis versions. `pruneOr
 // Wrong — walk-based hashing pollutes manifest with user data
 for (const dir of ALL_MANAGED_DIRS) {
   for (const f of collectFiles(cwd, dir)) {
-    hashes[f] = sha256(read(f));   // includes .codex/sessions/foo.jsonl
+    hashes[f] = sha256(read(f));   // includes .claude/projects/.../session.jsonl
   }
 }
 
@@ -287,7 +287,7 @@ Even with the manifest contract above, `trellis init` and `trellis uninstall` re
 
 #### Tests required for any change in this area
 
-- Integration: pre-populate user files under `.codex/`, `.claude/`, `.opencode/`, run init+uninstall, assert user data preserved.
+- Integration: pre-populate user files under `.claude/` (and a retired platform dir), run init+uninstall, assert user data preserved.
 - Integration: pre-existing `AGENTS.md` (skip-existing path), uninstall preserves it.
 - Integration: poisoned manifest (manually injected key) → update OR uninstall prunes it, user file survives.
 - Unit: `recordWrite` instrumentation — new/overwrite recorded, identical/skip/append NOT recorded.
@@ -297,8 +297,8 @@ Even with the manifest contract above, `trellis init` and `trellis uninstall` re
 ### `workflow.md` whole-file update contract
 
 `.trellis/workflow.md` is not only documentation. It is runtime input for
-`get_context.py`, `workflow_phase.py`, SessionStart strippers, and per-turn
-workflow-state hooks.
+`get_context.py` and `workflow_phase.py` (the Phase Index range, `#### N.M` step
+headings, and section boundaries).
 
 `trellis update` must therefore keep `workflow.md` on the normal whole-file
 template path:
@@ -309,18 +309,19 @@ template path:
   modified-file decision path (`confirm`, `--force`, or `--skip`).
 - Do not partially merge only `[workflow-state:*]` tag blocks.
 
-Reason: runtime-significant routing markers and phase headings also live
-outside `[workflow-state:*]` blocks. A partial tag-block merge can update hook
-breadcrumbs while leaving stale platform blocks, for example `[Codex]` instead
-of `[codex-inline]` / `[codex-sub-agent]`, causing `get_context.py --mode phase
---platform codex` to return empty or wrong step detail after upgrade.
+Reason: runtime-significant headings and marker lines also live outside
+`[workflow-state:*]` blocks. A partial tag-block merge can update one managed
+region while leaving a stale `## Phase Index` heading or a stale `#### N.M`
+step heading outside it, so `get_context.py --mode phase` returns empty or
+wrong step detail after upgrade. See `workflow-state-contract.md` → "Update
+boundary".
 
 Regression coverage for this belongs in versioned update integration tests,
 not only fresh-init template tests: write the older `.trellis/.version`, stage
 older hash-tracked template files, run `trellis update`, then assert the
 installed files reach the current packaged shape and the version stamp advances.
 For runtime templates such as `workflow.md`, the scenario must also assert that
-runtime markers such as Codex virtual platform blocks are present after update.
+the current heading set is present after update.
 
 ## CLI 使用
 

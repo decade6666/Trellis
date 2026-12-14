@@ -7,24 +7,12 @@ import {
 } from "../../src/templates/shared-hooks/index.js";
 import { collectPlatformTemplates } from "../../src/configurators/index.js";
 
-const ALL_HOOK_FILES = [
-  "session-start.py",
-  "inject-workflow-state.py",
-  "inject-subagent-context.py",
-] as const;
-
-const EMPTY_EXCEPT_PASS_RE = /except[^\n]*:\n\s*pass\s*$/m;
+const ALL_HOOK_FILES = ["session-start.py"] as const;
 
 describe("shared-hooks capability table", () => {
-  it("declares Claude Code as the only platform", () => {
+  it("declares Claude Code as the only platform with only session-start.py", () => {
     expect(Object.keys(SHARED_HOOKS_BY_PLATFORM)).toEqual(["claude"]);
-    expect([...SHARED_HOOKS_BY_PLATFORM.claude].sort()).toEqual(
-      [
-        "inject-subagent-context.py",
-        "inject-workflow-state.py",
-        "session-start.py",
-      ].sort(),
-    );
+    expect([...SHARED_HOOKS_BY_PLATFORM.claude]).toEqual(["session-start.py"]);
   });
 
   it("every capability-table entry names a real shared-hook file", () => {
@@ -101,6 +89,12 @@ describe("shared-hooks capability table", () => {
       });
     }
 
+    it("the retired per-turn and sub-agent hooks are not collected", () => {
+      const paths = [...claudeFiles().keys()];
+      expect(paths).not.toContain(".claude/hooks/inject-workflow-state.py");
+      expect(paths).not.toContain(".claude/hooks/inject-subagent-context.py");
+    });
+
     it("no shared hook file is invoked without being declared", () => {
       const declared = new Set<string>(SHARED_HOOKS_BY_PLATFORM.claude);
       for (const hook of getSharedHookScripts()) {
@@ -143,7 +137,7 @@ describe("shared-hooks capability table", () => {
     }
   });
 
-  it("shared session-start.py injects compact task artifact guidance", () => {
+  it("shared session-start.py injects a compact payload with task, specs and workflow summary", () => {
     const sessionStart = getSharedHookScripts().find(
       (h) => h.name === "session-start.py",
     );
@@ -152,49 +146,28 @@ describe("shared-hooks capability table", () => {
       "session-start.py is missing from shared-hooks/",
     ).toBeDefined();
     const content = sessionStart ? sessionStart.content : "";
+    expect(content).toContain("<session-context>");
     expect(content).toContain("<trellis-workflow>");
-    expect(content).toContain("Task context order");
-    expect(content).toContain("jsonl entries -> `prd.md`");
-    expect(content).toContain(
-      "Lightweight task can request start review with PRD-only",
-    );
-    expect(content).toContain("complex task must add");
-    expect(content).not.toContain("Status: READY");
-    expect(content).not.toContain("<workflow>");
+    expect(content).toContain("Spec indexes");
+    expect(content).toContain('"hookEventName": "SessionStart"');
+    // Claude Code reads only hookSpecificOutput.additionalContext. The legacy
+    // top-level mirror doubled the payload and went with the non-Claude
+    // platforms; guard against re-introducing it.
+    expect(content).not.toContain("additional_context");
+    // Removed per-turn mechanisms must not linger in the hook.
+    expect(content).not.toContain("<task-status>");
+    expect(content).not.toContain("<first-reply-notice>");
+    expect(content).not.toContain("<guidelines>");
+    expect(content).not.toContain("jsonl");
+    expect(content).not.toContain("inject-workflow-state");
+    expect(content).not.toContain("inject-subagent-context");
   });
 
-  it("generated session and workflow-state hooks document fail-open exception suppression", () => {
-    for (const name of ["session-start.py", "inject-workflow-state.py"]) {
-      const hook = getSharedHookScripts().find((h) => h.name === name);
-      expect(hook, `${name} is missing from shared-hooks/`).toBeDefined();
-      const content = hook?.content ?? "";
-
-      expect(content).not.toContain("BaseException");
-      expect(content).not.toMatch(EMPTY_EXCEPT_PASS_RE);
-    }
-  });
-
-  it("Claude hooks emit the Claude-specific output envelopes", () => {
-    const byName = new Map(
-      getSharedHookScripts().map((h) => [h.name, h.content]),
-    );
-
-    // session-start.py: hookSpecificOutput + the legacy top-level mirror.
-    const sessionStart = byName.get("session-start.py") ?? "";
-    expect(sessionStart).toContain('"hookEventName": "SessionStart"');
-    expect(sessionStart).toContain(
-      'result["additional_context"] = context_text',
-    );
-
-    // inject-workflow-state.py: UserPromptSubmit, no other host's event name.
-    const workflowState = byName.get("inject-workflow-state.py") ?? "";
-    expect(workflowState).toContain('"hookEventName": "UserPromptSubmit"');
-    expect(workflowState).not.toContain("BeforeAgent");
-
-    // inject-subagent-context.py: single Claude PreToolUse envelope.
-    const subagent = byName.get("inject-subagent-context.py") ?? "";
-    expect(subagent).toContain('"hookEventName": "PreToolUse"');
-    expect(subagent).toContain('"updatedInput": updated');
-    expect(subagent).not.toContain("SubagentStart");
+  it("session-start.py keeps the CLAUDE_ENV_FILE TRELLIS_CONTEXT_ID bridge", () => {
+    const content =
+      getSharedHookScripts().find((h) => h.name === "session-start.py")
+        ?.content ?? "";
+    expect(content).toContain("CLAUDE_ENV_FILE");
+    expect(content).toContain("export TRELLIS_CONTEXT_ID=");
   });
 });

@@ -8,6 +8,10 @@
     ".codex/agents/trellis-check.toml": "ee4d141a849ed380cd43879f20717bad414309b243d0e94c1fc32f39a295f974",
     ".gemini/agents/trellis-check.md": "ee4d141a849ed380cd43879f20717bad414309b243d0e94c1fc32f39a295f974",
     ".gemini/commands/trellis/continue.toml": "148c67c4b2f917f4ecc78c0db63d1602e2d6938e636b42c25cf2ca458f89e77b",
-    ".agents/skills/trellis-check/SKILL.md": "0d243e6d8f95f22a9e8529c4ce5c373cbf0608137eb6d3bda231e93b61b44ffd"
+    ".agents/skills/trellis-check/SKILL.md": "0d243e6d8f95f22a9e8529c4ce5c373cbf0608137eb6d3bda231e93b61b44ffd",
+    ".claude/hooks/inject-workflow-state.py": "7c07afa0a981830219890157247072961e44450d6c9a618e82ffa93d3ff4a16f",
+    ".claude/hooks/inject-subagent-context.py": "7c9448f189bbf9dd5ae7f96a489999dcc0b540ae4a1e571c4994f20f87c566c6",
+    ".claude/agents/trellis-check.md": "0163e06b016223743259fcffaa209883a8e8b85701bb96d7efbc66979cdb8645",
+    ".claude/skills/trellis-before-dev/SKILL.md": "f114cc4cbd0ecd5861499071fbbf609800cdc58ce5dae823f17a882df489f66d"
   }
 }

@@ -14,6 +14,7 @@ import {
   cleanupEmptyDirs,
   loadUpdateSkipPaths,
   renameTracesToJournal,
+  scrubRetiredClaudeHookEntries,
   shouldExcludeFromBackup,
   sortMigrationsForExecution,
 } from "../../src/commands/update.js";
@@ -523,5 +524,172 @@ describe("classifyMigrations keepIfModified", () => {
     const result = classifyMigrations(migration, tmpDir, {}, new Map());
     expect(result.skip).toHaveLength(1);
     expect(result.kept).toHaveLength(0);
+  });
+});
+
+// =============================================================================
+// scrubRetiredClaudeHookEntries
+// =============================================================================
+
+describe("scrubRetiredClaudeHookEntries", () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "trellis-scrub-"));
+    fs.mkdirSync(path.join(tmpDir, ".claude"), { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  function writeSettings(value: unknown): void {
+    fs.writeFileSync(
+      path.join(tmpDir, ".claude", "settings.json"),
+      JSON.stringify(value, null, 2) + "\n",
+      "utf-8",
+    );
+  }
+
+  function readSettings(): Record<string, unknown> {
+    return JSON.parse(
+      fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf-8"),
+    ) as Record<string, unknown>;
+  }
+
+  it("returns 0 when the settings file is missing", () => {
+    expect(scrubRetiredClaudeHookEntries(tmpDir)).toBe(0);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".claude", "settings.json")),
+    ).toBe(false);
+  });
+
+  it("removes only the two retired hook entries and keeps user hooks", () => {
+    writeSettings({
+      env: { FOO: "1" },
+      hooks: {
+        SessionStart: [
+          {
+            matcher: "startup",
+            hooks: [
+              {
+                type: "command",
+                command: "python3 .claude/hooks/session-start.py",
+                timeout: 30,
+              },
+            ],
+          },
+        ],
+        UserPromptSubmit: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: "python3 .claude/hooks/inject-workflow-state.py",
+                timeout: 15,
+              },
+            ],
+          },
+        ],
+        PreToolUse: [
+          {
+            matcher: "Agent",
+            hooks: [
+              {
+                type: "command",
+                command: "python3 .claude/hooks/inject-subagent-context.py",
+              },
+            ],
+          },
+          {
+            matcher: "Bash",
+            hooks: [
+              { type: "command", command: "echo user-owned-hook" },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(scrubRetiredClaudeHookEntries(tmpDir)).toBe(2);
+    const after = readSettings();
+    expect(after.env).toEqual({ FOO: "1" });
+    const hooks = after.hooks as Record<string, unknown[]>;
+    expect(hooks.SessionStart).toHaveLength(1);
+    // Emptied events are dropped entirely.
+    expect(hooks.UserPromptSubmit).toBeUndefined();
+    // The user-owned PreToolUse entry survives; only the retired one is gone.
+    expect(hooks.PreToolUse).toHaveLength(1);
+    const kept = hooks.PreToolUse[0] as {
+      matcher: string;
+      hooks: { command: string }[];
+    };
+    expect(kept.matcher).toBe("Bash");
+    expect(kept.hooks[0].command).toBe("echo user-owned-hook");
+  });
+
+  it("runs on a settings file whose content was modified by the user", () => {
+    writeSettings({
+      model: "opus",
+      hooks: {
+        UserPromptSubmit: [
+          {
+            hooks: [
+              {
+                command: "/abs/path/.claude/hooks/inject-workflow-state.py",
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(scrubRetiredClaudeHookEntries(tmpDir)).toBe(1);
+    const after = readSettings();
+    expect(after.model).toBe("opus");
+    expect(after.hooks).toBeUndefined();
+  });
+
+  it("does not touch an entry that merely mentions the path in an argument", () => {
+    writeSettings({
+      hooks: {
+        Stop: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command:
+                  'echo ".claude/hooks/inject-workflow-state.py removed" >> notes.log',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(scrubRetiredClaudeHookEntries(tmpDir)).toBe(0);
+  });
+
+  it("tolerates invalid JSON and leaves the file untouched", () => {
+    const invalid = "{ not valid json";
+    fs.writeFileSync(
+      path.join(tmpDir, ".claude", "settings.json"),
+      invalid,
+      "utf-8",
+    );
+    expect(scrubRetiredClaudeHookEntries(tmpDir)).toBe(0);
+    expect(
+      fs.readFileSync(path.join(tmpDir, ".claude", "settings.json"), "utf-8"),
+    ).toBe(invalid);
+  });
+
+  it("is a no-op on a settings file with no Trellis hook entries", () => {
+    const before = {
+      env: { FOO: "1" },
+      hooks: {
+        SessionStart: [{ hooks: [{ command: "python3 session-start.py" }] }],
+      },
+    };
+    writeSettings(before);
+    expect(scrubRetiredClaudeHookEntries(tmpDir)).toBe(0);
+    expect(readSettings()).toEqual(before);
   });
 });

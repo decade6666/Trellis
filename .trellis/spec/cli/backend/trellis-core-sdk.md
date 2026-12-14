@@ -199,6 +199,6 @@ Rule of thumb when changing task behavior:
   writers together.
 - New **behavior** on existing fields (flags, rendering, warnings) → Python
   (template + dogfood copies) only; core needs nothing.
-- Sub-agent context injection exists once, in
-  `templates/shared-hooks/inject-subagent-context.py` — see the Context
-  Injection Limits section of `platform-integration.md`.
+- A sub-agent reads its own task context from the dispatch prompt; there is no
+  injection hook to keep in sync. See `platform-integration.md` → "Sub-agent
+  context".

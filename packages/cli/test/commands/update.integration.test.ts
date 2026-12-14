@@ -585,11 +585,10 @@ describe("update() integration", () => {
     // auto-updated to the current packaged template.
     expect(readProjectFile(PATHS.WORKFLOW_GUIDE_FILE)).toBe(expectedWorkflow);
     expect(readProjectFile(MANAGED_FILE)).toBe(expectedGetContext);
-    // Prefix, not the whole marker: the inline block gains members as
-    // sub-agent-less platforms are added, and this assertion is about the
-    // block surviving the update, not about who is currently in it.
+    // The runtime parser contract survives the update: the Phase Index section
+    // is present and stale `[Codex]` markers from the older file are gone.
     expect(readProjectFile(PATHS.WORKFLOW_GUIDE_FILE)).toContain(
-      "[codex-inline, Kilo, Antigravity, Devin",
+      "## Phase Index",
     );
     expect(readProjectFile(PATHS.WORKFLOW_GUIDE_FILE)).not.toContain("[Codex]");
 
@@ -1276,16 +1275,14 @@ describe("update() integration", () => {
 
     const updated = fs.readFileSync(workflowPath, "utf-8");
     expect(updated).toBe(replacePythonCommandLiterals(workflowMdTemplate));
-    expect(updated).toContain(
-      "[Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code]",
-    );
-    expect(updated).toContain(
-      "[/Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Snow, Oh My Pi]",
-    );
-    expect(updated).toContain("[codex-inline, Kilo, Antigravity, Devin");
+    // The whole file was replaced, so stale per-platform markers and the
+    // legacy breadcrumb body are gone. The runtime parser headings survive.
+    expect(updated).toContain("## Phase Index");
+    expect(updated).toContain("#### 2.1");
     expect(updated).not.toContain("[Codex]");
     expect(updated).not.toContain("[Kilo, Antigravity, Windsurf]");
     expect(updated).not.toContain("legacy body");
+    expect(updated).not.toContain("trellis-before-dev");
 
     expect(readHashesV2(hashFile)[PATHS.WORKFLOW_GUIDE_FILE]).toBe(
       computeHash(updated),
@@ -1413,5 +1410,88 @@ describe("update() integration", () => {
         );
       }
     });
+  });
+
+  it("[claude-hook-scrub] update removes stale retired hook entries from a modified settings.json", async () => {
+    await setupProject();
+
+    // Simulate an older install whose settings.json still wires the two hooks
+    // this release deletes, plus a user-owned hook that must survive.
+    const settingsPath = projectFile(".claude/settings.json");
+    const settings = JSON.parse(
+      fs.readFileSync(settingsPath, "utf-8"),
+    ) as {
+      hooks: Record<string, unknown[]>;
+      statusLine?: unknown;
+    };
+    settings.hooks.UserPromptSubmit = [
+      {
+        hooks: [
+          {
+            type: "command",
+            command: "python3 .claude/hooks/inject-workflow-state.py",
+            timeout: 15,
+          },
+        ],
+      },
+    ];
+    settings.hooks.PreToolUse = [
+      {
+        matcher: "Agent",
+        hooks: [
+          {
+            type: "command",
+            command: "python3 .claude/hooks/inject-subagent-context.py",
+          },
+        ],
+      },
+      {
+        matcher: "Bash",
+        hooks: [{ type: "command", command: "echo user-owned" }],
+      },
+    ];
+    settings.statusLine = { type: "command", command: "echo status" };
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify(settings, null, 2) + "\n",
+      "utf-8",
+    );
+
+    // skipAll keeps the user-modified settings.json on disk, which is the
+    // only way to observe the scrub: a force overwrite would replace it with
+    // the clean template anyway.
+    await update({ skipAll: true });
+
+    const after = JSON.parse(fs.readFileSync(settingsPath, "utf-8")) as {
+      hooks: Record<string, unknown[]>;
+      statusLine?: { command: string };
+    };
+    expect(after.hooks.UserPromptSubmit).toBeUndefined();
+    expect(after.hooks.SessionStart).toBeDefined();
+    const preToolUse = after.hooks.PreToolUse as {
+      matcher: string;
+      hooks: { command: string }[];
+    }[];
+    expect(preToolUse).toHaveLength(1);
+    expect(preToolUse[0].matcher).toBe("Bash");
+    // The user's statusLine (and the preserve step) survives the scrub.
+    expect(after.statusLine?.command).toBe("echo status");
+    expect(fs.readFileSync(settingsPath, "utf-8")).not.toContain(
+      "inject-workflow-state.py",
+    );
+    expect(fs.readFileSync(settingsPath, "utf-8")).not.toContain(
+      "inject-subagent-context.py",
+    );
+  });
+
+  it("[claude-hook-scrub] update tolerates an invalid settings.json", async () => {
+    await setupProject();
+    const settingsPath = projectFile(".claude/settings.json");
+    fs.writeFileSync(settingsPath, "{ broken json", "utf-8");
+
+    await update({ skipAll: true });
+
+    // Invalid JSON is left untouched rather than crashing the update.
+    expect(fs.readFileSync(settingsPath, "utf-8")).toBe("{ broken json");
   });
 });

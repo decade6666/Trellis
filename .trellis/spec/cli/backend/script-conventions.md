@@ -613,11 +613,10 @@ guessing a window.
   runtime state untouched.
 - `task.py create` without a context key creates the task and does not create
   `.trellis/.runtime/`.
-- `task.py create` creates `implement.jsonl` / `check.jsonl` only when a
-  sub-agent-capable install is present, detected by a `.claude/` directory at
-  the repo root (`_SUBAGENT_CONFIG_DIRS = (".claude",)` in `task_store.py`).
-  The files start empty; curation instructions go to the console, never into
-  them.
+- `task.py create` writes no `implement.jsonl` / `check.jsonl`. `task.py start`
+  does not gate on curated entries and has no `--allow-empty-context` flag; the
+  context-manifest gate that once required curated rows was removed with the
+  sub-agent context hook.
 - `task.py start` writes session-local state only when a context key is
   available. Otherwise it enters degraded mode: no session pointer is persisted,
   `.trellis/.current-task` is not written, and `task.json.status` may still move
@@ -701,8 +700,7 @@ guessing a window.
 | `create` with context key, default mode | Task files exist; session runtime points at the new task; activation and source are printed; no `.current-task` |
 | `create --no-start` with context key | Task files exist; existing session runtime is unchanged; skip notice is printed; no `.current-task` |
 | `create` without context key | Task files exist; no `.runtime`; no `.current-task` |
-| `create` with a `.claude/` directory at the repo root | Task files exist; `implement.jsonl` and `check.jsonl` exist and are empty |
-| `create` without a `.claude/` directory | Task files exist; no `implement.jsonl`; no `check.jsonl` |
+| `create` (any mode) | Task files exist; no `implement.jsonl`; no `check.jsonl` |
 | `start` without context key | Returns success in degraded mode; no `.runtime`; no `.current-task`; hints IDE/session identity or `TRELLIS_CONTEXT_ID` |
 | `start` with `TRELLIS_CONTEXT_ID` | Writes `.runtime/sessions/<key>.json`; does not require `.current-task` |
 | `current --source` with same context key | Prints `Source: session:<key>` |
@@ -1167,10 +1165,9 @@ failure mode observed in the field:
 
 `from __future__ import annotations` makes all annotations lazy strings (PEP 563), so PEP 604 syntax in annotations works on Python 3.7+. Runtime union usage (e.g. `isinstance(x, int | str)`) is **not** rescued by this import — avoid it in distributed templates.
 
-**Real-world incident**: `shared-hooks/session-start.py` and
-`shared-hooks/inject-subagent-context.py` lacked this import while
-`statusline.py` had it. The inconsistency went undetected until a user on an
-enterprise-forked Claude Code distribution hit the PEP 604 crash on
+**Real-world incident**: `shared-hooks/session-start.py` lacked this import
+while `statusline.py` had it. The inconsistency went undetected until a user on
+an enterprise-forked Claude Code distribution hit the PEP 604 crash on
 SessionStart. Fix commit: `7e58432` (2026-04).
 
 #### DO

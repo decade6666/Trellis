@@ -1,8 +1,8 @@
 # Claude Code Installation Architecture
 
 How Trellis installs into a project now that Claude Code is the only supported
-host: the registry, the installed file set, the shared hooks, and the runtime
-contracts those hooks depend on.
+host: the registry, the installed file set, the one shared hook, and the runtime
+contracts it depends on.
 
 `PLATFORM_IDS` in `configurators/index.ts` holds one entry (`claude-code`), and
 every derived list — managed directories, backup roots, configured-platform
@@ -25,14 +25,14 @@ installer and the runtime hooks lives in `templates/shared-hooks/`.
 - **Shared configurator helpers**: `src/configurators/shared.ts` — placeholder
   rendering, command/skill resolvers, template-map rendering and writing, shared
   hook collection. See `configurator-shared.md`.
-- **Common templates**: `src/templates/common/` — commands (`start`,
-  `continue`, `finish-work`), single-file skills (`before-dev`, `brainstorm`,
-  `check`, `break-loop`, `update-spec`), and multi-file bundled skills
-  (`trellis-channel`, `trellis-meta`, `trellis-session-insight`,
+- **Common templates**: `src/templates/common/` — commands (`continue`,
+  `finish-work`), single-file skills (`brainstorm`, `check`, `break-loop`,
+  `update-spec`), and multi-file bundled skills (`trellis-channel`,
+  `trellis-meta`, `trellis-relay`, `trellis-session-insight`,
   `trellis-spec-bootstrap`).
-- **Shared hooks**: `src/templates/shared-hooks/` — `session-start.py`,
-  `inject-workflow-state.py`, `inject-subagent-context.py`. Distribution is
-  driven by `SHARED_HOOKS_BY_PLATFORM`, which has one key.
+- **Shared hooks**: `src/templates/shared-hooks/` — `session-start.py` only.
+  Distribution is driven by `SHARED_HOOKS_BY_PLATFORM`, which has one key and
+  one hook.
 - **Derived helpers**: `ALL_MANAGED_DIRS` (`[".trellis", ".claude"]`),
   `getConfiguredPlatforms()`, `isManagedPath()`, `isManagedRootDir()`,
   `getPlatformsWithPythonHooks()`.
@@ -53,20 +53,18 @@ removes files from them, and so empty-dir cleanup may run inside them.
 
 | Path | Source | Notes |
 |------|--------|-------|
-| `.claude/agents/trellis-{implement,check,research}.md` | `src/templates/claude/agents/` | Agent definitions, written as-is |
-| `.claude/settings.json` | `src/templates/claude/settings.json` | Placeholder-resolved |
-| `.claude/hooks/session-start.py` | `src/templates/shared-hooks/` | SessionStart |
-| `.claude/hooks/inject-workflow-state.py` | `src/templates/shared-hooks/` | UserPromptSubmit |
-| `.claude/hooks/inject-subagent-context.py` | `src/templates/shared-hooks/` | PreToolUse `Task` / `Agent` |
-| `.claude/commands/trellis/{continue,finish-work}.md` | `src/templates/common/commands/` | `start` is filtered out — Claude is `agentCapable && hasHooks`, so SessionStart already injects the workflow overview |
-| `.claude/skills/trellis-<name>/SKILL.md` | `src/templates/common/skills/` | Five workflow skills with YAML frontmatter |
+| `.claude/agents/trellis-{implement,research}.md` | `src/templates/claude/agents/` | Agent definitions, written as-is |
+| `.claude/settings.json` | `src/templates/claude/settings.json` | Placeholder-resolved; `SessionStart` is the only hook event |
+| `.claude/hooks/session-start.py` | `src/templates/shared-hooks/` | `SessionStart`, on `startup` / `clear` / `compact` |
+| `.claude/commands/trellis/{continue,finish-work}.md` | `src/templates/common/commands/` | `start` is filtered out — SessionStart already injects the Phase Index |
+| `.claude/skills/trellis-<name>/SKILL.md` | `src/templates/common/skills/` | Four workflow skills with YAML frontmatter |
 | `.claude/skills/<bundled-skill>/**` | `src/templates/common/bundled-skills/` | Multi-file skills keep their own frontmatter and references |
 
 `collectClaudeTemplates()` assembles that map from three calls:
 `walkClaudeTemplateDir()` (agents + `settings.json`; the `commands/` and
 `hooks/` subtrees of the template dir are skipped), `resolveCommands()` /
 `collectSkillTemplates()` for the common templates, and
-`collectSharedHooks(".claude/hooks", "claude")` for the three hook scripts.
+`collectSharedHooks(".claude/hooks", "claude")` for the one hook script.
 
 `walkClaudeTemplateDir()` excludes build artifacts (`.js`, `.js.map`, `.d.ts`,
 `.d.ts.map`, `.ts`, `__pycache__`) so a compiled `dist/` tree never leaks into a
@@ -131,10 +129,7 @@ feature does nothing.
 
 ```typescript
 // templates/shared-hooks/index.ts
-export type SharedHookName =
-  | "session-start.py"
-  | "inject-workflow-state.py"
-  | "inject-subagent-context.py";
+export type SharedHookName = "session-start.py";
 export type SharedHookPlatform = "claude";
 
 export const SHARED_HOOKS_BY_PLATFORM: Record<
@@ -177,8 +172,6 @@ The current wiring:
 | Hook | Event | Matcher |
 |------|-------|---------|
 | `session-start.py` | `SessionStart` | `startup`, `clear`, `compact` |
-| `inject-subagent-context.py` | `PreToolUse` | `Task`, `Agent` |
-| `inject-workflow-state.py` | `UserPromptSubmit` | none |
 
 ---
 
@@ -255,180 +248,68 @@ exact context-key resolution misses (`_resolve_single_session_fallback`,
 session files, so two concurrent windows degrade rather than one inheriting the
 other's pointer.
 
-Today the only caller that opts in is `inject-subagent-context.py`, because a
-sub-agent turn can arrive without the parent's session identity. Shell entry
-points and hooks leave it at the default `False`.
+No current caller passes `True`; the option stays for a sub-agent turn that
+arrives without the parent's session identity. Shell entry points and hooks
+leave it at the default `False`.
 
 ---
 
-## Sub-agent context injection (PreToolUse)
+## Sub-agent context
 
-`inject-subagent-context.py` runs on `PreToolUse` for matcher `Task` and
-`Agent`. It reads `tool_input.subagent_type`, keeps only
-`trellis-implement` / `trellis-check` / `trellis-research`, and rewrites
-`tool_input.prompt` with the role's context inlined.
+There is no sub-agent context hook. The `trellis-implement` agent loads its own
+context from the dispatch prompt:
 
-### Contracts
+1. The dispatch prompt starts with `Active task: <task dir>`.
+2. The agent reads `<task dir>/prd.md`, then `design.md` / `implement.md` if
+   present.
+3. The agent reads the relevant `.trellis/spec/<package>/<layer>/index.md` and
+   follows its Pre-Development Checklist.
 
-- Task context order: jsonl entries (`implement.jsonl` or `check.jsonl`),
-  then `prd.md`, then `design.md` if present, then `implement.md` if present.
-  Research receives the resolved `Active task:` path and research context; it
-  does not read implement/check manifests.
-- Successful prompts for implement, check, and finish begin with
-  `<!-- trellis-hook-injected -->`. Research prompts do not: research works
-  without a task and the marker means "task context was injected".
-- A task-required agent resolves through `resolve_active_task(...,
-  allow_single_session_fallback=True)`. A child turn may arrive without the
-  parent's session identity; borrowing the only live session file keeps the
-  dispatch working, and the fallback refuses when 0 or 2+ session files exist.
-- Output envelope is the Claude PreToolUse shape:
+The agent definition carries a recursion guard (it is already the dispatched
+sub-agent) and a "stay in your slice" rule. The main session names the files or
+slice the agent owns; nothing is injected into the prompt by a hook.
 
-  ```json
-  {"hookSpecificOutput": {
-    "hookEventName": "PreToolUse",
-    "permissionDecision": "allow",
-    "updatedInput": {"...": "with prompt rewritten"}
-  }}
-  ```
-
-  Any other `subagent_type`, a missing context, or a malformed payload exits 0
-  with no output so the spawn proceeds untouched.
-
-### Agent definitions
-
-`trellis-implement.md` and `trellis-check.md` carry two blocks that pair with
-the hook:
-
-- **Recursion guard** — states that the reader is already the dispatched
-  sub-agent, that any dispatch instruction in SessionStart context, breadcrumb,
-  or `workflow.md` addresses the main session, and that further parallelism is a
-  report-back item rather than a nested spawn.
-- **Context loading protocol** — branches on the marker: present means context
-  was injected; absent means read `Active task: <path>` from the dispatch
-  prompt and load the jsonl entries and task artifacts directly. The fallback
-  matters because the hook can be unavailable (hooks disabled, a resumed
-  session, a fork distribution).
-
-`regression.test.ts` `[issue-237]` asserts both agent templates carry the
-guard heading; `test/templates/shared-hooks.test.ts` and the sub-agent suite
-cover the marker and the PreToolUse envelope.
+`trellis-check` was removed as an agent. The `trellis-check` **skill** remains a
+short final-review checklist for the main session. `trellis-before-dev` was
+folded into `trellis-implement`'s own reading step.
 
 ---
 
-## Context injection limits
+## Planning artifacts
 
-One implementation: `packages/cli/src/templates/shared-hooks/inject-subagent-context.py`.
+`task.py create` writes `task.json` (`status = planning`) and the default
+`prd.md`. It does not create `design.md`, `implement.md`, or any `*.jsonl`.
 
-### Signatures
+Planning artifacts are chosen by task size:
 
-- `common.config.get_context_injection_limits() -> dict[str, int]`
-- `truncate_utf8(data: bytes, cap: int) -> bytes`
-- `_is_binary_content(data: bytes) -> bool`
+- small — no task, or a task with only `prd.md`.
+- medium — `prd.md` with goal and acceptance.
+- large — `prd.md`, plus `design.md` / `implement.md` when they help
+  implementers coordinate.
 
-### Contracts
+`task.py start` does not gate on artifact presence. The implementer reads
+`prd.md`, then `design.md` / `implement.md` if present. There is no seed-only
+gate and no `--allow-empty-context` flag.
 
-`.trellis/config.yaml` section (ships commented; defaults live in code):
+### JSONL manifests
 
-```yaml
-context_injection:
-  max_file_bytes: 32768        # per implement.jsonl / check.jsonl referenced file
-  max_artifact_bytes: 65536    # per task artifact (prd.md / design.md / implement.md)
-  max_total_bytes: 131072      # whole payload; overflow degrades to index lines
-```
+`implement.jsonl` / `check.jsonl` are no longer seeded by `task.py create`, and
+no hook reads them. The `add-context` / `validate` / `list-context` subcommands
+remain for projects that keep their own curated rows:
 
-- `0` disables that limit; negative or non-int values fall back to the default
-  with a stderr warning.
-- Notice strings (byte-frozen):
-  - truncation: `\n[Trellis: truncated at {cap} bytes — read {path} for the full content]`
-  - degradation: `[Trellis: not inlined (total context limit reached) — {path} ({size} bytes): {reason}]`
-  - binary reference: `[Trellis: not inlined (binary file) — {path} ({size} bytes): {reason}]`
-- Artifact reasons: `Requirements document` / `Technical design document` /
-  `Execution plan document`.
-- `=== path ===` headers and notices count toward `max_total_bytes`. Processing
-  order is unchanged: jsonl entries first, then prd → design → implement.md.
-- Truncation is UTF-8-safe: back off over continuation bytes and drop an
-  incomplete lead byte.
-- Referenced files are classified from bytes, not extensions. A NUL byte or
-  invalid UTF-8 marks the file binary; binary bytes are never decoded or
-  inlined, including when both caps are `0`. Only the binary-reference notice
-  counts toward the budget.
-- `task.py validate` emits non-blocking hygiene warnings: a code-file extension
-  outside `.trellis/spec/`, `docs/`, `docs-site/`, or the task's own directory,
-  and entries larger than `max_file_bytes`.
-
-### Validation matrix
-
-| Condition | Behavior |
-|---|---|
-| Referenced file unreadable | Skipped |
-| File > `max_file_bytes` | Truncated + notice |
-| Artifact > `max_artifact_bytes` | Truncated + notice |
-| Next block would exceed `max_total_bytes` | Index line instead of content |
-| NUL byte or invalid UTF-8 | Binary-reference notice only |
-| Invalid config value | Default for that key + stderr warning |
-
-### Tests
-
-`packages/cli/test/scripts/context-injection-limits.integration.test.ts`
-spawns the hook against a fixture matrix (at-cap, one over, UTF-8 straddle of
-2- and 3-byte sequences, three-file total overflow, `0` disable, config
-override, golden under-cap, validate warnings). `test/templates/trellis.test.ts`
-asserts the `context_injection` section exists in the config template and is
-fully commented.
-
----
-
-## Planning artifacts and JSONL context
-
-### Lifecycle
-
-1. **Create** — `task.py create` writes `task.json` with `status = planning`,
-   writes the default `prd.md`, and creates empty `implement.jsonl` /
-   `check.jsonl` when a `.claude/` directory exists at the repo root
-   (`_SUBAGENT_CONFIG_DIRS = (".claude",)` in `task_store.py`). Curation
-   instructions are printed to the console, never written into the files.
-2. **Plan** — the AI updates `prd.md`; complex tasks also get `design.md` and
-   `implement.md`; spec/research references go into the jsonl manifests.
-3. **Review / start** — `task.py start` is valid when the task's artifact gate
-   is satisfied.
-4. **Consume** — the PreToolUse hook reads context in the order jsonl → `prd.md`
-   → `design.md` if present → `implement.md` if present.
-
-### Row schema
-
-- Placeholder row (`{"_example": "..."}`) — written by older Trellis versions.
-  `task.py validate` rejects it; remediation is to delete the line or replace it
-  with a curated row.
 - Curated row: `{ "file": "<repo-relative-path>", "reason": "<one-line rationale>" }`.
-  An optional `type: "directory"` marks a directory entry. Consumers ignore
-  other fields; a row without `file` is skipped.
-
-### Contracts
-
-| Contract | Enforcer | Behavior |
-|---|---|---|
-| Task creation | `task_store.py` | Always creates `prd.md`; never creates `design.md` / `implement.md` |
-| Lightweight gate | workflow-state / SessionStart / continue | PRD-only is valid for a clearly small task |
-| Complex gate | workflow-state / SessionStart / continue | Requires `prd.md`, `design.md`, `implement.md` before `task.py start` |
-| Empty-file tolerance | hook readers | Missing or empty jsonl still loads task artifacts |
-| Context order | hook | jsonl → prd → design → implement |
-| Archived self-references | `task_context.py` | Remap only exact `.trellis/tasks/<same-task-name>/...` references into the archive copy; other paths keep repo-root resolution |
-
-Validation exits 1 on a placeholder row, a missing referenced file, or an
-archived self-reference that is absent, traverses, or escapes the archive
-directory. An empty jsonl exits 0 and `task.py list-context` prints
-"(no curated entries yet)".
-
-**Wrong** — treating file existence as readiness:
-
-```python
-def is_ready(task_dir: Path) -> bool:
-    return (task_dir / "prd.md").is_file() and (task_dir / "implement.jsonl").is_file()
-```
-
-A lightweight PRD-only task and an incomplete complex task look identical, and a
-seed-only jsonl is not curated context. The route depends on task intent,
-artifact presence, and execution mode.
+  An optional `type: "directory"` marks a directory entry. A row without `file`
+  is skipped.
+- Placeholder row (`{"_example": "..."}`) — written by older Trellis versions.
+  `task.py validate` rejects it; delete the line or replace it with a curated
+  row.
+- Validation exits 1 on a placeholder row, a missing referenced file, or an
+  archived self-reference that is absent, traverses, or escapes the archive
+  directory.
+- `task.py validate` prints non-blocking hygiene warnings: a code-file extension
+  outside `.trellis/spec/`, `docs/`, `docs-site/`, or the task's own directory,
+  and an entry larger than `context_injection.max_file_bytes` (from
+  `.trellis/config.yaml`; `0` disables the size warning).
 
 ---
 
@@ -455,30 +336,30 @@ each child's own planning artifacts, not in the tree.
 
 ## Workflow step detail loading
 
-`.trellis/workflow.md` holds per-phase detail under `#### X.X` headings, with
-variants in `[Platform Name, ...]` … `[/Platform Name, ...]` blocks.
+`.trellis/workflow.md` holds per-phase detail under `#### N.M` headings. Current
+`workflow.md` has no platform marker blocks; the reader keeps a tolerant filter
+for older user files.
 
 ```bash
 python3 ./.trellis/scripts/get_context.py --mode phase                                   # Phase Index
 python3 ./.trellis/scripts/get_context.py --mode phase --step 1.1                        # Step 1.1
-python3 ./.trellis/scripts/get_context.py --mode phase --step 1.2 --platform claude-code  # filtered
+python3 ./.trellis/scripts/get_context.py --mode phase --step 1.1 --platform claude      # filtered
 ```
 
-`workflow_phase.py` maps a platform id to the label used in the markers
+`workflow_phase.py` maps the one platform id to the label used in markers
 (`_PLATFORM_MARKER_LABELS = {"claude": "Claude Code"}`); matching is
 case-insensitive and strips punctuation, so `claude-code` and `Claude Code`
-both hit the Claude block. Lines outside any marker block are always kept.
+both hit a Claude block. Lines outside any marker block are always kept.
 `resolve_effective_platform()` accepts a config argument for signature
 compatibility and reads nothing from it.
 
 `get_context.py --mode phase` without `--step` returns the compact Phase Index
-used by SessionStart. The filter is tolerant rather than strict: an unrecognised
-platform name drops non-matching blocks without raising, and lines outside any
-marker are always kept, so a project that carries an older `workflow.md` with
-extra markers still gets a section rather than an error. That tolerance is why
-`_PLATFORM_MARKER_LABELS` has to map the id to the exact label — a name that
-does not match by punctuation-insensitive comparison silently yields an empty
-section.
+that SessionStart injects. The filter is tolerant rather than strict: an
+unrecognised platform name drops non-matching blocks without raising, and lines
+outside any marker are always kept, so a project that carries an older
+`workflow.md` with extra markers still gets a section rather than an error.
+`--platform` is optional; without it the content is unfiltered. The full contract
+is in `workflow-state-contract.md`.
 
 ---
 
@@ -489,8 +370,7 @@ Windows. The default code page there (cp936, cp1252, …) raises
 `UnicodeDecodeError` on the hook payload and `UnicodeEncodeError` on non-ASCII
 output.
 
-`session-start.py`, `inject-workflow-state.py`, and `inject-subagent-context.py`
-each carry the same per-stream guard:
+`session-start.py` carries the per-stream guard:
 
 ```python
 if sys.platform.startswith("win"):
@@ -515,8 +395,8 @@ if sys.platform.startswith("win"):
 under `.trellis/scripts/` get the centralized version from
 `common/__init__.py:configure_encoding()`.
 
-`regression.test.ts` asserts the hook templates keep `ensure_ascii=False` at
-their JSON output boundary. Each hook also guards the failure with a narrow
+`regression.test.ts` asserts the hook template keeps `ensure_ascii=False` at
+its JSON output boundary. The hook also guards the failure with a narrow
 `except`, so a stream that refuses `reconfigure` cannot abort the hook.
 
 ---
@@ -527,50 +407,36 @@ their JSON output boundary. Each hook also guards the failure with a narrow
 material:
 
 ```
-<session-context>      fixed line about the session
-<first-reply-notice>  one-time acknowledgment instruction (see below)
-<migration-warning>   only when a legacy spec layout is detected
-<current-state>       developer, git summary, active task
-<trellis-workflow>    Phase Index with breadcrumb blocks, HTML comments, and standalone platform-marker lines stripped
-<guidelines>          artifact read order + spec index paths
-<task-status>         planning / in_progress status and artifact presence
-<ready>               closing line
+<session-context>     optional "Update:" line, the current task, and spec index paths
+<trellis-workflow>    the Phase Index, with legacy tag blocks / HTML comments / marker lines stripped
 ```
 
+That is the whole output. There is no first-reply notice, migration warning, git
+summary, guidelines block, task-status block, or closing line; the hook reads
+the active task status, the spec index list, and the optional update hint only.
+
 Order and content are pinned by `test/templates/shared-hooks.test.ts` (the
-`<trellis-workflow>` block and the compact artifact guidance) and by
-`regression.test.ts`, which asserts the `<guidelines>` and `<task-status>`
-blocks and parses the emitted payload for the notice and update-hint lines.
+`<trellis-workflow>` block) and by `regression.test.ts`, which parses the
+emitted payload for the task line, spec indexes, and update-hint line.
 
 ### Size budget
 
 Claude Code truncates `hookSpecificOutput.additionalContext` at roughly 20 KB;
-past that it shows a ~2 KB preview and writes the rest to
-`tool-results/hook-*-additionalContext.txt`, which no agent reads
-proactively. Detailed workflow steps, task artifacts, and spec bodies are
-therefore loaded on demand (`continue`, `get_context.py --mode phase`, the
-PreToolUse hook), never inlined at SessionStart.
+past that it shows a ~2 KB preview. The hook targets 4 KB. Detailed workflow
+steps, task artifacts, and spec bodies load on demand (`get_context.py --mode
+phase`, the `trellis-implement` agent reading the task dir), never at
+SessionStart.
 
-Measured on this repo with stdin `{"session_id":"t","source":"startup"}`:
-
-| Block | Bytes |
-|---|---:|
-| `<session-context>` | 128 |
-| `<first-reply-notice>` | 779 |
-| `<current-state>` | 244 |
-| `<trellis-workflow>` | 5860 |
-| `<guidelines>` | 555 |
-| `<task-status>` | 281 |
-| `<ready>` | 104 |
-| Whole `additionalContext` | 7963 |
+Measured on this repo with stdin `{"session_id":"t","source":"startup"}` and no
+active task: about 2 KB of stdout. Most of it is the Phase Index inside
+`<trellis-workflow>`.
 
 When adding content, prefer a path or a one-action orientation over inline
-reference text, and keep the total well inside the truncation threshold.
+reference text.
 
 ### Output schema
 
-`session-start.py` emits the nested Claude shape plus a top-level mirror of the
-same text:
+`session-start.py` emits only the nested Claude shape:
 
 ```python
 result = {
@@ -579,31 +445,18 @@ result = {
         "additionalContext": context_text,
     },
 }
-result["additional_context"] = context_text
 ```
 
-Claude Code reads `hookSpecificOutput.additionalContext`. The mirror is kept
-because `regression.test.ts` pins the emitted payload shape for existing
-installs; dropping it is a payload change, not a cleanup.
-
-### Adaptive first-reply notice
-
-`<first-reply-notice>` sits near the top of the context and asks for a one-time
-acknowledgment that SessionStart context loaded. The acknowledgment uses the
-language of the user message that triggered the reply; if that message has no
-clear natural language, an explicitly established project communication
-language; otherwise exactly `Trellis SessionStart ✓`. It is emitted once per
-session and never changes the language of the rest of the response. The
-instruction must not hardcode a language, and the hook must not infer one from
-OS locale, README frequency, or commit history.
+Claude Code reads `hookSpecificOutput.additionalContext`. The top-level
+`additional_context` mirror from older releases is gone.
 
 ### Update reminder
 
 `session-start.py:_resolve_update_hint()` calls
 `common.session_context.get_update_hint(repo_root, context_key)`, which returns
 `"Trellis update available: {current} -> {latest}, run trellis update"` or
-`None`. The hint is inserted as one line between the notice head and tail; with
-no hint the notice is byte-identical to the plain constant.
+`None`. The hint is one `Update:` line inside `<session-context>`; with no hint
+the block is byte-identical to the plain constant.
 
 - `context_key` is passed in, not re-resolved: the hook already read the
   session id from hook stdin, which is more reliable than the environment-only
@@ -613,56 +466,25 @@ no hint the notice is byte-identical to the plain constant.
   back to `TERM_SESSION_ID` then `ppid-{n}` — window-scoped, which is why the
   key is threaded through.
 - The marker is written before the version comparison, so a probe that finds no
-  update costs one `trellis --version` per session rather than one per turn.
+  update costs one version check per session.
 - A missing scripts directory, an import error, or any exception while probing
   leaves the payload untouched.
 
-Regression coverage is `regression.test.ts` `[session-update-hint]`, asserted
-against the rendered payload rather than the helper's return value.
+Regression coverage is `regression.test.ts`, asserted against the rendered
+payload rather than the helper's return value.
 
 ---
 
-## Per-turn breadcrumb (UserPromptSubmit)
+## Removed injection surfaces
 
-`inject-workflow-state.py` runs on every prompt and emits a short
-`<workflow-state>` block with the active task and the expected flow. It exists
-because SessionStart fires once; after a long conversation the orientation can
-fall out of context and the AI forgets the active task.
+The `UserPromptSubmit` and `PreToolUse` hooks were deleted. `.claude/settings.json`
+now registers `SessionStart` only. `trellis update` scrubs stale entries that
+still point at the deleted scripts from `.claude/settings.json`; see
+`commands-update.md`.
 
-### Source of truth
-
-Breadcrumb bodies live in `.trellis/workflow.md` as
-`[workflow-state:STATUS]...[/workflow-state:STATUS]` blocks, parsed with
-`[workflow-state:([A-Za-z0-9_-]+)]\s*\n(.*?)\n\s*[/workflow-state:\1]`. STATUS
-is read from `task.json.status`, and the charset accepts custom hyphenated
-statuses such as `in-review`.
-
-The script holds no fallback text. When `workflow.md` is missing or a tag is
-absent, `build_breadcrumb()` emits the header plus
-`Refer to workflow.md for current step.` A generic line the user can see and
-fix beats a hidden mirror that drifts from the markdown.
-
-The full status-writer table, pseudo-statuses, reachability, and lifecycle
-events are owned by `workflow-state-contract.md`; do not restate them here. One
-rule from that contract belongs with the hook itself: a re-grounding hook emits
-something every turn, because a silent exit on "nothing to say" removes the
-reminder exactly when a new topic starts. Only a missing `.trellis/` — not a
-Trellis project at all — is a legitimate no-op.
-
-### Skip keyword
-
-`prompt_injection.skip_keyword` (default `no-trellis`) mutes the breadcrumb for
-that turn only: the hook exits 0 with empty stdout before resolving the task or
-reading files. Matching is case-insensitive with
-`(?<![\w-])<keyword>(?![\w-])`, so `no-trellisfoo` and `foo-no-trellis` do not
-match while `path/no-trellis.md` does. A quoted empty string disables the
-escape hatch. The keyword applies to this hook only; SessionStart and
-sub-agent context injection ignore it.
-
-### CWD robustness
-
-The hook walks up from CWD with `find_trellis_root()` until it finds
-`.trellis/`, so it works from a subdirectory or a drifted sub-agent CWD.
+The per-turn breadcrumb (`inject-workflow-state.py`) and its skip-keyword
+config (`prompt_injection.skip_keyword`) are gone. `prompt_injection` no longer
+affects anything.
 
 ---
 
@@ -777,4 +599,5 @@ and capture pre-init filesystem state in each.
   trees, and the env-var provenance rule.
 - `commands-platforms.md` — `trellis platforms` output.
 - `commands-uninstall.md`, `uninstall-scrubbers.md` — the inverse operation.
-- `workflow-state-contract.md` — breadcrumb parser, status writers, reachability.
+- `workflow-state-contract.md` — workflow.md header contract, readers, status
+  writers, lifecycle events.

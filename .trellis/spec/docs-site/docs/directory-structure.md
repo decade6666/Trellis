@@ -73,9 +73,7 @@ docs/
 │       └── webhook.mdx
 │
 ├── ai-tools/              # AI tools guides
-│   ├── cursor.mdx
-│   ├── claude-code.mdx
-│   └── devin.mdx
+│   └── claude-code.mdx
 │
 ├── snippets/              # Reusable content fragments
 │   └── snippet-intro.mdx

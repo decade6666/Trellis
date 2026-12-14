@@ -307,6 +307,7 @@ describe("collectPlatformTemplates", () => {
       expect(result?.has(`${skillRoot}/trellis-spec-bootstrap/SKILL.md`)).toBe(
         true,
       );
+      expect(result?.has(`${skillRoot}/trellis-relay/SKILL.md`)).toBe(true);
       expect(
         result?.has(
           `${skillRoot}/trellis-spec-bootstrap/references/spec-writing.md`,

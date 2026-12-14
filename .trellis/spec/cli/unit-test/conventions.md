@@ -37,16 +37,12 @@ reason — which is what makes the "when to extend" rule easy to get wrong.
 delete process.env.TRELLIS_CONTEXT_ID;
 ```
 
-`TrellisContext.getContextKey` treats it as the highest-priority override —
-production behavior, by design. When the suite runs inside a Claude Code or
-OpenCode session it leaks in from the parent shell and hijacks the resolver,
-ignoring the test's mocked `platformInput`. Symptom: a test expecting
-`opencode_oc-a` receives `claude_<host-session-id>`, failing deterministically
-only on dev machines.
-
-`OPENCODE_RUN_ID` used to sit in this group. The JS branch that read it was
-removed on 2026-08-06 (no OpenCode version sets the name), so it is no longer a
-resolver override and the scrub went with it.
+`TRELLIS_CONTEXT_ID` is the highest-priority context-key override in the
+production resolver — production behavior, by design. When the suite runs inside
+a Claude Code session it can leak in from the parent shell and hijack the
+resolver, ignoring the test's mocked `platformInput`. Symptom: a test expecting a
+fixture key receives `claude_<host-session-id>`, failing deterministically only
+on dev machines.
 
 **Group 2 — vars a hook *writes to*.**
 
@@ -64,19 +60,14 @@ which is why no test failure ever surfaced it.
 
 ```ts
 delete process.env.CLAUDE_PROJECT_DIR;
-delete process.env.QODER_PROJECT_DIR;
-delete process.env.CODEBUDDY_PROJECT_DIR;
-delete process.env.FACTORY_PROJECT_DIR;
-delete process.env.CURSOR_PROJECT_DIR;
-delete process.env.GEMINI_PROJECT_DIR;
-delete process.env.KIRO_PROJECT_DIR;
-delete process.env.COPILOT_PROJECT_DIR;
 ```
 
-`session-start.py` prefers `*_PROJECT_DIR` over the JSON payload's `cwd` and
-over `process.cwd()`. Left set, a hook under test reads the **real** repo's
+`session-start.py` prefers `CLAUDE_PROJECT_DIR` over the JSON payload's `cwd`
+and over `process.cwd()`. Left set, a hook under test reads the **real** repo's
 `.trellis/` instead of the test tmpdir — so the assertions run against the
-maintainer's own tasks.
+maintainer's own tasks. (The `setup.ts` list still clears the retired platforms'
+`*_PROJECT_DIR` vars; they are harmless and can be deleted alongside any other
+stale test setup.)
 
 **When to extend** — any of the three triggers, not just the first:
 
@@ -100,7 +91,7 @@ should set the env explicitly inside the test (`process.env.X = "..."` in a
 | Change Type | Test Type | Example |
 |-------------|-----------|---------|
 | New pure/utility function | Unit test | Added `compareVersions()` → test boundary values |
-| New platform | Unit (auto-covered by `registry-invariants.test.ts`) | Added opencode → invariants verify consistency |
+| New platform | Unit (auto-covered by `registry-invariants.test.ts`) | Adding a platform to `PLATFORM_IDS` → invariants verify consistency |
 | Bug fix | Regression test | Fixed Windows encoding → add to `regression.test.ts` |
 | Changed init/update behavior | Integration test | Changed downgrade logic → add/update scenario in `update.integration.test.ts` |
 

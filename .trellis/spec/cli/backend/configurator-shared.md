@@ -47,7 +47,7 @@ Adding a placeholder means adding its regex constant, a substitution in `resolve
 
 `wrapWithSkillFrontmatter(name, content)` — prefixes a skill body with `---\nname: <name>\ndescription: "<desc>"\n---\n\n`. The description comes from the module-private `SKILL_DESCRIPTIONS` registry, keyed by the bare skill name (the `trellis-` prefix is stripped before lookup). A missing description throws at init. That is deliberate: a skill shipped without a description cannot be matched by the AI, so failing loudly beats shipping it silently.
 
-`SKILL_DESCRIPTIONS` currently covers `start`, `continue`, `finish-work`, `before-dev`, `brainstorm`, `check`, `break-loop`, and `update-spec`. Adding a workflow skill under `templates/common/skills/` requires adding its description here.
+`SKILL_DESCRIPTIONS` currently covers `continue`, `finish-work`, `brainstorm`, `check`, `break-loop`, and `update-spec`. Adding a workflow skill under `templates/common/skills/` requires adding its description here.
 
 ### High-level template resolvers
 
@@ -57,9 +57,9 @@ These return `ResolvedTemplate[]` (`{ name, content }`) and are the entry points
 
 `resolveCommands(ctx)` — command templates as plain commands, filtered and placeholder-resolved. Claude is `agentCapable && hasHooks`, so `start` is dropped: SessionStart injects the workflow overview, and a user-facing `/trellis:start` would duplicate it. The emitted set is `continue` and `finish-work`.
 
-`resolveSkills(ctx)` — the five single-file workflow skills (`before-dev`, `brainstorm`, `check`, `break-loop`, `update-spec`), each emitted as `trellis-<name>` with skill frontmatter and resolved placeholders. `start` is not among them; it is a command, and it is filtered on Claude.
+`resolveSkills(ctx)` — the single-file workflow skills (`brainstorm`, `check`, `break-loop`, `update-spec`), each emitted as `trellis-<name>` with skill frontmatter and resolved placeholders. `start` is not among them; it is a command, and it is filtered on Claude.
 
-`resolveBundledSkills(ctx)` — multi-file built-in skills under `templates/common/bundled-skills/` (`trellis-channel`, `trellis-meta`, `trellis-session-insight`, `trellis-spec-bootstrap`) as `ResolvedSkillFile[]`. Each entry carries a POSIX relative path under the skill name, such as `trellis-meta/references/core/template-pipeline.md`. Bundled `SKILL.md` files own their frontmatter, so this helper does not wrap them. Pass the result to `collectSkillTemplates()` as its third argument; omitting it ships no bundled files.
+`resolveBundledSkills(ctx)` — multi-file built-in skills under `templates/common/bundled-skills/` (`trellis-channel`, `trellis-meta`, `trellis-relay`, `trellis-session-insight`, `trellis-spec-bootstrap`) as `ResolvedSkillFile[]`. Each entry carries a POSIX relative path under the skill name, such as `trellis-meta/references/core/template-pipeline.md`. Bundled `SKILL.md` files own their frontmatter, so this helper does not wrap them. Pass the result to `collectSkillTemplates()` as its third argument; omitting it ships no bundled files.
 
 ### Map builders
 
@@ -114,7 +114,6 @@ export function collectPlatformTemplates(
 ### 3. Contracts
 
 **Map key** — a POSIX relative path from the project root, including the config-dir prefix (`.claude/settings.json`, `.claude/skills/trellis-check/SKILL.md`). Never absolute, never backslashed: `writeTemplateMap()` splits on `/`, and the same string is the hash key in `.template-hashes.json`, so a Windows-shaped key would produce a different manifest on Windows than on macOS. A key built from `path.join` goes through `toPosix()` first (`claude.ts` does this in `walkClaudeTemplateDir`).
-
 **Map value** — the file's final content before the `python3` → `python` rewrite. Do not call `replacePythonCommandLiterals` per entry; `renderTemplateMap()` does it for the whole map on both paths.
 
 **`collectTemplates` purity** — it takes no `cwd`, so it cannot read or write the project. Update gets the same answer regardless of project state. It may read bundled templates off the package's own directory, which is what `walkClaudeTemplateDir()` does.

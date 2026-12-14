@@ -123,18 +123,15 @@ After implementation:
 
 ---
 
-## Cross-Platform Template Consistency
+## Template Consistency Across Entry Points
 
-In Trellis, command templates (e.g., `record-session.md`) exist in **multiple platforms** with identical or near-identical content. This is a cross-layer boundary.
+In Trellis, a workflow rule can appear in more than one entry point: a skill, a command, an agent file, and `.trellis/workflow.md`. When one describes the flow and another executes it, they are a cross-layer boundary.
 
-### Checklist: After Modifying Any Command Template
+### Checklist: After Modifying A Workflow Rule
 
-- [ ] Find all platforms with the same command: `find src/templates/*/commands/trellis/ -name "<command>.*"`
-- [ ] Update all platform copies (Markdown `.md` and TOML `.toml`)
-- [ ] For Gemini TOML: adapt line continuations (`\\` vs `\`) and triple-quoted strings
-- [ ] Run `/trellis:check-cross-layer` to verify nothing was missed
-
-**Real-world example**: Updated `record-session.md` in Claude to use `--mode record`, but forgot iFlow, Kilo, OpenCode, and Gemini — caught by cross-layer check.
+- [ ] Find every entry point that states the same rule: skills under `.claude/skills/`, commands under `.claude/commands/trellis/`, agents under `.claude/agents/`, and `.trellis/workflow.md`
+- [ ] Update each so the descriptions agree
+- [ ] Check that an agent file and its dispatch prompt still match when one changes
 
 ---
 
@@ -178,19 +175,17 @@ release line.
       not a rendering bug
 
 **Real-world example**: A beta-only task workflow change documented
-`prd.md` + `design.md` + `implement.md`, task-creation consent, and Codex
-mode banners under root `start/` and `advanced/` paths. The docs site then
+`prd.md` + `design.md` + `implement.md`, task-creation consent, and agent
+dispatch banners under root `start/` and `advanced/` paths. The docs site then
 served 0.6 beta behavior under the Release selector. The fix was to restore root
 release docs, move the 0.6 content to `beta/` and `zh/beta/`, and add a grep
 audit for beta markers against the root release tree.
 
-**Real-world example**: Codex inline mode changed workflow platform markers from
-`[Codex]` / `[Kilo, Antigravity, Windsurf]` to `[codex-sub-agent]` /
-`[codex-inline, Kilo, Antigravity, Windsurf]`. Fresh init was correct, but
-`trellis update` only merged `[workflow-state:*]` blocks and preserved stale
-markers outside those blocks. Result: upgraded projects got new hook scripts
-but old workflow routing, so `get_context.py --mode phase --platform codex`
-could return empty Phase 2.1 detail.
+**Real-world example**: A workflow step heading was renamed in the packaged
+template, but a user project's modified `.trellis/workflow.md` was only
+partially merged, so `get_context.py --mode phase --step 2.1` could no longer
+find the step detail. The fix was to update `workflow.md` as one managed
+template file, not to merge selected regions.
 
 ---
 
@@ -220,18 +215,15 @@ When a CLI auto-detects a mode by probing a remote resource (e.g., checking if `
 
 ---
 
-## Cross-Platform Template Consistency
+## Template Consistency Across Entry Points
 
-In Trellis, command templates (e.g., `record-session.md`) exist in **multiple platforms** with identical or near-identical content. This is a cross-layer boundary.
+In Trellis, a workflow rule can appear in more than one entry point: a skill, a command, an agent file, and `.trellis/workflow.md`. When one describes the flow and another executes it, they are a cross-layer boundary.
 
-### Checklist: After Modifying Any Command Template
+### Checklist: After Modifying A Workflow Rule
 
-- [ ] Find all platforms with the same command: `find src/templates/*/commands/trellis/ -name "<command>.*"`
-- [ ] Update all platform copies (Markdown `.md` and TOML `.toml`)
-- [ ] For Gemini TOML: adapt line continuations (`\\` vs `\`) and triple-quoted strings
-- [ ] Run `/trellis:check-cross-layer` to verify nothing was missed
-
-**Real-world example**: Updated `record-session.md` in Claude to use `--mode record`, but forgot iFlow, Kilo, OpenCode, and Gemini — caught by cross-layer check.
+- [ ] Find every entry point that states the same rule: skills under `.claude/skills/`, commands under `.claude/commands/trellis/`, agents under `.claude/agents/`, and `.trellis/workflow.md`
+- [ ] Update each so the descriptions agree
+- [ ] Check that an agent file and its dispatch prompt still match when one changes
 
 ---
 
@@ -254,13 +246,11 @@ against both fresh init and upgrade paths.
   assert the installed file reaches the current packaged shape
 - [ ] Update the backend spec that owns the runtime contract
 
-**Real-world example**: Codex inline mode changed workflow platform markers from
-`[Codex]` / `[Kilo, Antigravity, Windsurf]` to `[codex-sub-agent]` /
-`[codex-inline, Kilo, Antigravity, Windsurf]`. Fresh init was correct, but
-`trellis update` only merged `[workflow-state:*]` blocks and preserved stale
-markers outside those blocks. Result: upgraded projects got new hook scripts
-but old workflow routing, so `get_context.py --mode phase --platform codex`
-could return empty Phase 2.1 detail.
+**Real-world example**: A workflow step heading was renamed in the packaged
+template, but a user project's modified `.trellis/workflow.md` was only
+partially merged, so `get_context.py --mode phase --step 2.1` could no longer
+find the step detail. The fix was to update `workflow.md` as one managed
+template file, not to merge selected regions.
 
 ---
 

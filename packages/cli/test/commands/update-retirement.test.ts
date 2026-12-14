@@ -243,6 +243,64 @@ describe("0.6.18-lean.1 retirement migration", () => {
     expect(fs.existsSync(projectFile(".gemini/settings.json"))).toBe(false);
   });
 
+  it("update --migrate retires the lean-workflow Claude files and scrubs their hook entries", async () => {
+    stageFixture();
+
+    // 0.6.17 wired the per-turn and sub-agent hooks in `.claude/settings.json`.
+    // Add a user-owned hook, then modify the file so it is a "changed" file
+    // (kept under skipAll) rather than an auto-update overwrite — the scrub is
+    // the only code path that removes stale entries from a kept settings file.
+    const settingsPath = projectFile(".claude/settings.json");
+    const settings = JSON.parse(fs.readFileSync(settingsPath, "utf-8")) as {
+      hooks: Record<string, unknown[]>;
+    };
+    settings.hooks.PreToolUse = [
+      ...(settings.hooks.PreToolUse ?? []),
+      {
+        matcher: "Bash",
+        hooks: [{ type: "command", command: "echo user-owned" }],
+      },
+    ];
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify(settings, null, 2) + "\n",
+      "utf-8",
+    );
+
+    // Edit one retired hook so it must be kept and listed, while the other is
+    // deleted as an unmodified template file.
+    const editedHook = ".claude/hooks/inject-workflow-state.py";
+    fs.appendFileSync(projectFile(editedHook), "\n# local edit\n");
+
+    await update({ migrate: true, skipAll: true });
+
+    // Unmodified retired Claude files are gone.
+    for (const relativePath of [
+      ".claude/hooks/inject-subagent-context.py",
+      ".claude/agents/trellis-check.md",
+      ".claude/skills/trellis-before-dev/SKILL.md",
+    ]) {
+      expect(fs.existsSync(projectFile(relativePath)), relativePath).toBe(false);
+    }
+    // The edited hook is kept and listed in the report.
+    expect(fs.existsSync(projectFile(editedHook))).toBe(true);
+    expect(logOutput()).toContain(editedHook);
+
+    // Settings keeps SessionStart and the user's own hook, drops the stale
+    // Trellis hook entries.
+    const after = JSON.parse(fs.readFileSync(settingsPath, "utf-8")) as {
+      hooks: Record<string, { matcher?: string; hooks?: { command?: string }[] }[]>;
+    };
+    expect(after.hooks.SessionStart).toBeDefined();
+    expect(after.hooks.UserPromptSubmit).toBeUndefined();
+    const preToolUse = after.hooks.PreToolUse ?? [];
+    expect(preToolUse.map((entry) => entry.matcher)).toEqual(["Bash"]);
+    const rawSettings = fs.readFileSync(settingsPath, "utf-8");
+    expect(rawSettings).not.toContain("inject-workflow-state.py");
+    expect(rawSettings).not.toContain("inject-subagent-context.py");
+    expect(rawSettings).toContain("echo user-owned");
+  });
+
   it("makes no npm registry request", async () => {
     stageFixture();
     editOneAndAddForeignFile();

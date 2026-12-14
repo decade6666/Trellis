@@ -57,7 +57,7 @@ Then grep for version-specific markers in the opposite tree. Example for a beta
 workflow change:
 
 ```bash
-rg -n "task-creation consent|codex-mode|<trellis-workflow>|planning artifact|`design\\.md`|`implement\\.md`" \
+rg -n "task-creation consent|<trellis-workflow>|planning artifact|`design\\.md`|`implement\\.md`" \
   start advanced guides zh/start zh/advanced zh/guides -g "*.mdx"
 ```
 

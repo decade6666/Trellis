@@ -150,25 +150,23 @@ of that replay model.
 
 **Symptom**: New platform works partially — some methods return Claude defaults instead of platform-specific values. No error is raised.
 
-**Example** (`cli_adapter.py`):
+**Example** (`task_store.py`):
 ```python
-# BAD: "gemini" falls through to else, returns "claude"
-@property
-def cli_name(self) -> str:
-    if self.platform == "opencode":
-        return "opencode"
+# BAD: new "archived" status falls through to the default branch
+def status_label(status: str) -> str:
+    if status == "planning":
+        return "Planning"
     else:
-        return "claude"  # gemini silently gets "claude"!
+        return "In progress"  # "archived" silently gets "In progress"!
 
-# GOOD: explicit branch for every platform
-@property
-def cli_name(self) -> str:
-    if self.platform == "opencode":
-        return "opencode"
-    elif self.platform == "gemini":
-        return "gemini"
+# GOOD: explicit branch for every value
+def status_label(status: str) -> str:
+    if status == "planning":
+        return "Planning"
+    elif status == "in_progress":
+        return "In progress"
     else:
-        return "claude"
+        return "Archived"
 ```
 
 **Prevention**: When adding a new value to a Python `Literal` type, search for ALL if/elif/else chains that switch on that type and add explicit branches. Don't rely on `else` being correct for new values.

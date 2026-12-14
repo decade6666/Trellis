@@ -51,8 +51,8 @@ not a template source:
 ```
 .claude/                 # This repo's live Claude Code install
 ├── commands/            # Slash commands
-├── agents/              # Sub-agent definitions
-├── hooks/               # Context injection hooks
+├── agents/              # Sub-agent definitions (trellis-implement, trellis-research)
+├── hooks/               # SessionStart hook
 ├── skills/              # Auto-triggered and bundled skills
 └── settings.json        # Hook configuration
 
@@ -93,7 +93,7 @@ do exist are:
 | `src/templates/trellis/scripts/` | `.trellis/scripts/` | Python workflow scripts |
 | `src/templates/trellis/` | `.trellis/` | `workflow.md`, `config.yaml`, `.gitignore`, `.gitattributes` |
 | `src/templates/claude/` | `.claude/` | Agent definitions, `settings.json`, opt-in statusline |
-| `src/templates/shared-hooks/` | `.claude/hooks/` | SessionStart / UserPromptSubmit / PreToolUse hook scripts |
+| `src/templates/shared-hooks/` | `.claude/hooks/` | SessionStart hook script |
 | `src/templates/common/` | `.claude/commands/`, `.claude/skills/` | Commands, workflow skills, bundled skills |
 | `src/templates/markdown/spec/**/*.md.txt` | `.trellis/spec/**/*.md` | Project-specific spec stubs the user fills in |
 | `src/templates/markdown/agents.md` | `AGENTS.md` | Project root file |

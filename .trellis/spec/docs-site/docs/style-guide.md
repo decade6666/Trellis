@@ -360,9 +360,11 @@ Before writing or editing code-level reference docs:
 
 ---
 
-## JSONL Context Injection Content
+## JSONL Context Content
 
-When writing docs, skills, commands, or templates that teach users about `implement.jsonl` / `check.jsonl` / `research.jsonl` entries, enforce this content rule:
+`implement.jsonl` / `check.jsonl` are no longer seeded by `task.py create` and no
+hook reads them, but the `add-context` / `validate` / `list-context` subcommands
+still exist. If a page shows the manifests, apply this content rule.
 
 ### Rule
 
@@ -457,14 +459,16 @@ When in doubt, ask: "Would a 0.4 user genuinely see something different on this 
 
 ### Source of truth for platform counts
 
-Platform count drifts across releases (0.4 = 14 platforms, 0.5 = 13 after iFlow removal). **Always derive the count from the CLI source for the version you're documenting, not from prior docs.**
+This fork supports one platform (Claude Code). Older release tracks documented
+more; if a page states a count for a historical version, **derive it from that
+version's CLI source, not from prior docs.**
 
 ```bash
-# For Release track (documents 0.4.0 GA)
-git ls-tree v0.4.0 packages/cli/src/configurators/ | grep '\.ts$' \
+# For a tagged Release track
+git ls-tree v<version> packages/cli/src/configurators/ | grep '\.ts$' \
   | awk -F'[\t/]' '{print $NF}' | grep -v 'index\|shared\|workflow'
 
-# For Beta track (documents current HEAD)
+# For the current tree
 ls packages/cli/src/configurators/*.ts | xargs -n1 basename \
   | grep -v 'index\|shared\|workflow'
 ```
@@ -473,14 +477,15 @@ The count is `(number of configurator files) - (index.ts + shared.ts + workflow.
 
 ### Per-platform directory layout for a specific version
 
-To document what `trellis init --<platform>` actually writes in a given version:
+To document what `trellis init --<platform>` actually wrote in a given version:
 
 ```bash
-git show v0.4.0:packages/cli/src/configurators/qoder.ts | head -60
-git ls-tree -r v0.4.0 packages/cli/src/templates/qoder/
+git show v<version>:packages/cli/src/configurators/claude.ts | head -60
+git ls-tree -r v<version> packages/cli/src/templates/claude/
 ```
 
-Don't infer from memory or from current beta templates — 0.5 adds `hooks/` and `rules/` to platforms that didn't have them in 0.4, so a current-beta listing will mis-describe 0.4.
+Don't infer from memory or from current templates — a later version adds or
+removes files, so a current listing will mis-describe an older tag.
 
 ### Orphan changelog files
 
@@ -518,7 +523,7 @@ When 0.5 reaches GA:
 
 ### Common Mistake: Documenting Release track from current templates
 
-**Symptom**: You write Release-track docs (documenting 0.4.0 GA) and grab details from the current tree — e.g. `cat packages/cli/src/configurators/qoder.ts` or `ls packages/cli/src/templates/qoder/`. Result: the docs claim 0.4.0 generates paths that only exist on 0.5 betas (`.qoder/rules/`, `.qoder/hooks/`), or platforms that are 0.5-only get documented as 0.4. User tries to `trellis init --qoder` on 0.4.0 and sees a completely different layout.
+**Symptom**: You write Release-track docs (documenting an older GA) and grab details from the current tree — e.g. `cat packages/cli/src/configurators/claude.ts`. Result: the docs claim an old version generates paths that only exist on the current tree. User tries `trellis init --claude` on that old tag and sees a different layout.
 
 **Cause**: The current tree is always beta-current. Release track docs must reflect the tagged stable version, which is what users on `@stable` actually get.
 
@@ -528,7 +533,7 @@ When 0.5 reaches GA:
 
 ### Common Mistake: Counting platforms from existing docs
 
-**Symptom**: Docs say Trellis supports N platforms, but the real count is different. Worst case: you inherit a wrong count from prior docs, propagate it, then spend a session re-fixing every mention. (Seen in 0.4.0 Release audit: prior docs claimed 6 platforms, next pass got to 12, actual was 14 — CodeBuddy and Antigravity were quietly shipped and never documented.)
+**Symptom**: Docs say Trellis supports N platforms, but the real count for that version is different. Worst case: you inherit a wrong count from prior docs, propagate it, then spend a session re-fixing every mention. (Seen in a past Release audit: prior docs claimed 6 platforms, next pass got to 12, actual was 14.)
 
 **Cause**: Docs drift silently. When a platform is added to the CLI, documentation updates are manual and easy to forget. Counting from docs compounds every prior miss.
 
@@ -550,7 +555,7 @@ Before publishing:
 - [ ] Images have alt text
 - [ ] Content is scannable (lists, tables, short paragraphs)
 - [ ] For code-level reference pages: every field / subcommand / flag traces to a named source file you opened while writing
-- [ ] JSONL examples inject specs or research, not raw code
+- [ ] JSONL examples inject specs or research, not raw code (only if the page still shows the manifests)
 - [ ] No "removed in vX.Y" tombstone sections for features already absent
 - [ ] If you touched a dual-track page (`guide/*`, `appendix-*`, `index.mdx`), you updated both Beta and Release copies (EN and ZH each = 4 files to touch)
 - [ ] If you touched a single-source page (`use-cases/`, `showcase/`, `blog/`, `skills-market/`, `templates/`, `contribute/`), you did NOT create a duplicate under `release/`

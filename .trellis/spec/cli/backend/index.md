@@ -23,8 +23,8 @@ This directory contains guidelines for backend development. Fill in each file wi
 | [Filesystem Safety](./filesystem-safety.md) | Atomic writes (temp+rename / `os.replace`), path/name chokepoint validation, destructive-op ownership & backup gates, dogfood twin sync | Done |
 | [Release Process](./release-process.md) | CI-only publishing, package versioning, release tracks, manifest continuity, submodule ordering | Done |
 | [Trellis Core SDK](./trellis-core-sdk.md) | `@mindfoldhq/trellis-core` / CLI package boundary, public exports, build and versioning contracts | Done |
-| [Claude Code Installation](./platform-integration.md) | Installed file set, the single-platform registry, shared hooks and their runtime contracts | Done |
-| [Workflow-State Contract](./workflow-state-contract.md) | Per-turn breadcrumb subsystem: marker syntax, status writers, lifecycle events, reachability | Done |
+| [Claude Code Installation](./platform-integration.md) | Installed file set, the single-platform registry, the SessionStart hook and its runtime contracts | Done |
+| [Workflow-State Contract](./workflow-state-contract.md) | Workflow.md header/step parser contract, SessionStart Phase Index injection, status writers, lifecycle events | Done |
 | [Configurator Shared Helpers](./configurator-shared.md) | `configurators/shared.ts` public surface: placeholder substitution, template maps, cross-path invariants | Done |
 | [`tl mem` Command](./commands-mem.md) | Claude Code AI session memory: subcommands, schemas, indexing, cleaning pipeline, search relevance | Done |
 | [`trellis upgrade` Command](./commands-upgrade.md) | Global CLI self-upgrade wrapper: channel inference, npm invocation, failure behavior | Done |
@@ -33,7 +33,7 @@ This directory contains guidelines for backend development. Fill in each file wi
 | [`trellis platforms` Command](./commands-platforms.md) | Machine-readable report of the configured platform: `--json` shape, registry sourcing, failure behavior | Done |
 | [`trellis uninstall` Command](./commands-uninstall.md) | Uninstall orchestration: plan composition, structured-file dispatch (`.claude/settings.json`, `AGENTS.md`), execute phases, `.trellis/` removal | Done |
 | [`trellis ablate` / `restore` Commands](./commands-ablate.md) | Reversible full project subtraction, external transactions, conflict-safe exact restore | Done |
-| [Uninstall Scrubbers](./uninstall-scrubbers.md) | Pure scrubber contract for structured config files (`settings.json`, `hooks.json`, `package.json`, `config.toml`) | Done |
+| [Uninstall Scrubbers](./uninstall-scrubbers.md) | Pure scrubber contract for the structured config files Trellis shares with the user (`.claude/settings.json`, `AGENTS.md`) | Done |
 | [`trellis channel` Command](./commands-channel.md) | Multi-agent collaboration runtime: events.jsonl protocol, per-worker supervisor, provider adapter (claude), project buckets, ephemeral / run lifecycle, ShutdownController state machine | Done |
 ---
 
@@ -51,7 +51,7 @@ Before writing backend code, read the relevant guidelines based on your task:
 - Cutting a release / cross-branch submodule coordination / manifest continuity / npm publishing → [release-process.md](./release-process.md)
 - Editing `packages/core/**`, moving reusable CLI logic into core, or changing CLI imports from `@mindfoldhq/trellis-core` → [trellis-core-sdk.md](./trellis-core-sdk.md)
 - Adding any native (`.node` / C++ / `node-gyp`) dependency → [quality-guidelines.md "Native dependency policy"](./quality-guidelines.md)
-- Editing `[workflow-state:STATUS]` breadcrumb blocks / `task.json.status` writers / lifecycle hooks → [workflow-state-contract.md](./workflow-state-contract.md)
+- Editing the `workflow.md` header/heading contract, `task.json.status` writers, or lifecycle hooks → [workflow-state-contract.md](./workflow-state-contract.md)
 - Editing `configurators/shared.ts` (placeholder substitution, template maps, write helpers) → [configurator-shared.md](./configurator-shared.md)
 - Editing `commands/mem.ts` (subcommands, platform indexers, search/cleaning pipeline) → [commands-mem.md](./commands-mem.md)
 - Editing `commands/upgrade.ts` (global CLI self-upgrade behavior) → [commands-upgrade.md](./commands-upgrade.md)
