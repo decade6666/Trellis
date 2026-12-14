@@ -1,6 +1,6 @@
 ---
 name: trellis-session-insight
-description: "Reach into past Claude Code conversation history through the `trellis mem` CLI. Use whenever the user asks 'how did we solve X last time', 'have we discussed this before', 'what was the decision on X', 'remind me what we did in this task', '上次怎么解的', '之前讨论过吗', '想起一段对话', or when starting a brainstorm that overlaps prior work, debugging a familiar bug, continuing a task across sessions, or doing a finish-work review. Returns raw past dialogue; decide for the moment whether to update spec, append to task notes, quote inline in the answer, or just internalize."
+description: "用 `trellis mem` 查找 Claude Code 的历史对话，回答“上次怎么解决的”“之前讨论过吗”“当时为什么这样决定”等问题。也可在规划相似需求、排查重复故障、接续任务或复盘时查阅原始对话。"
 ---
 
 # Trellis Session Insight

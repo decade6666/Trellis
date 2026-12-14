@@ -1,6 +1,6 @@
 ---
 name: trellis-check
-description: "Final review checklist for the main session: reads the actual diff against the task acceptance criteria and specs, runs lint, type-check, and tests, and checks scope discipline. Use once the change is done, before accepting it."
+description: "在改动完成后、验收前做最后检查。由主会话对照任务范围、验收标准和项目规范审查实际改动，并运行代码规范检查、类型检查和测试。"
 ---
 
 # Final Review

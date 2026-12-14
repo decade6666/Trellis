@@ -1,6 +1,6 @@
 ---
 name: trellis-update-spec
-description: "Captures executable contracts and coding conventions into .trellis/spec/ documents. Use when learning something valuable from debugging, implementing, or discussion that should be preserved for future sessions."
+description: "更新项目规范。将调试、开发或讨论中确认的接口约定、可验证的行为要求和编码惯例写入 .trellis/spec/，供后续开发参考。"
 ---
 
 # Update Spec

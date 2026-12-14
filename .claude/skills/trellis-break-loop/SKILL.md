@@ -1,6 +1,6 @@
 ---
 name: trellis-break-loop
-description: "Deep bug analysis to break the fix-forget-repeat cycle. Analyzes root cause category, why fixes failed, prevention mechanisms, and captures knowledge into specs. Use after fixing a bug to prevent the same class of bugs."
+description: "修复缺陷后复盘根因，分析之前的修复为何失效，找出预防措施并写入项目规范，避免同类问题反复出现。"
 ---
 
 # Break the Loop

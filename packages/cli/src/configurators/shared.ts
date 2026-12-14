@@ -190,13 +190,13 @@ const SKILL_DESCRIPTIONS: Record<string, string> = {
   "finish-work":
     "Wrap up the current session: verify quality gate passed, remind user to commit, archive completed tasks, and record session progress to the developer journal. Use when done coding and ready to end the session.",
   brainstorm:
-    "Turns a request into requirements and a plan: creates the task, seeds the PRD, asks the open user-owned decisions with recommendations, and converges on scope. Use when requirements are unclear, several approaches are valid, or the user describes a new feature or larger change.",
+    "梳理需求，制定开发计划。适用于需求不明确、有多种可选方案，或准备开发新功能、进行较大改动时。创建任务，起草需求文档，针对待决问题给出建议，明确范围和验收标准。",
   check:
-    "Final review checklist for the main session: reads the actual diff against the task acceptance criteria and specs, runs lint, type-check, and tests, and checks scope discipline. Use once the change is done, before accepting it.",
+    "在改动完成后、验收前做最后检查。由主会话对照任务范围、验收标准和项目规范审查实际改动，并运行代码规范检查、类型检查和测试。",
   "break-loop":
-    "Deep bug analysis to break the fix-forget-repeat cycle. Analyzes root cause category, why fixes failed, prevention mechanisms, and captures knowledge into specs. Use after fixing a bug to prevent the same class of bugs.",
+    "修复缺陷后复盘根因，分析之前的修复为何失效，找出预防措施并写入项目规范，避免同类问题反复出现。",
   "update-spec":
-    "Captures executable contracts and coding conventions into .trellis/spec/ documents. Use when learning something valuable from debugging, implementing, or discussion that should be preserved for future sessions.",
+    "更新项目规范。将调试、开发或讨论中确认的接口约定、可验证的行为要求和编码惯例写入 .trellis/spec/，供后续开发参考。",
 };
 
 /**

@@ -1,6 +1,6 @@
 ---
 name: trellis-spec-bootstrap
-description: "Bootstrap project-specific Trellis coding specs with a platform-neutral single-agent workflow. Use when creating or refreshing .trellis/spec guidelines, analyzing a codebase with GitNexus, ABCoder, or source inspection, decomposing package/layer spec work, and writing real codebase-backed spec docs without placeholder text."
+description: "根据项目现有代码创建或刷新 .trellis/spec/ 下的编码规范。通过 GitNexus、ABCoder 或直接阅读源码分析项目，按软件包和代码层次整理实际做法，不使用占位内容。"
 ---
 
 # Trellis Spec Bootstrap

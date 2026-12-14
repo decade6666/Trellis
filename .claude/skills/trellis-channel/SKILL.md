@@ -1,6 +1,6 @@
 ---
 name: trellis-channel
-description: Use Trellis channel for live multi-agent collaboration, spawned workers, cross-agent review, progress inspection, forum channels, and channel log debugging.
+description: 使用 Trellis 频道让多个智能体实时协作。可启动工作进程、安排交叉审查、查看进度、在论坛频道讨论，或通过频道日志排查问题。
 ---
 
 # trellis-channel

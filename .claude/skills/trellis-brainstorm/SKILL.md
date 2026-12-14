@@ -1,6 +1,6 @@
 ---
 name: trellis-brainstorm
-description: "Turns a request into requirements and a plan: creates the task, seeds the PRD, asks the open user-owned decisions with recommendations, and converges on scope. Use when requirements are unclear, several approaches are valid, or the user describes a new feature or larger change."
+description: "梳理需求，制定开发计划。适用于需求不明确、有多种可选方案，或准备开发新功能、进行较大改动时。创建任务，起草需求文档，针对待决问题给出建议，明确范围和验收标准。"
 ---
 
 # Trellis Brainstorm
